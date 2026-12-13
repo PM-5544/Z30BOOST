@@ -1,0 +1,336 @@
+{
+  "scope": "Unicorn: native 10114dc8 to gain entry, then native command-5 and selector-3 with modeled resources and stubbed SPI. No optical claim.",
+  "seeds": [
+    0,
+    617,
+    1980,
+    2360
+  ],
+  "controls": [
+    {
+      "case": "too_long",
+      "rejection": 3,
+      "matches_unmodified": true
+    },
+    {
+      "case": "alternate",
+      "rejection": 1,
+      "matches_unmodified": true
+    },
+    {
+      "case": "fixed_mode",
+      "rejection": 1,
+      "matches_unmodified": true
+    }
+  ],
+  "sweep": [
+    {
+      "nominal_denominator": 30,
+      "tv": 960,
+      "standard": [
+        8550,
+        1980,
+        4096
+      ],
+      "fixed": [
+        4898,
+        154,
+        4096
+      ]
+    },
+    {
+      "nominal_denominator": 40,
+      "tv": 1024,
+      "standard": [
+        7602,
+        1980,
+        4097
+      ],
+      "fixed": [
+        4898,
+        628,
+        4097
+      ]
+    },
+    {
+      "nominal_denominator": 50,
+      "tv": 1088,
+      "standard": [
+        6850,
+        1980,
+        4098
+      ],
+      "fixed": [
+        4898,
+        1004,
+        4098
+      ]
+    },
+    {
+      "nominal_denominator": 60,
+      "tv": 1152,
+      "standard": [
+        6254,
+        1980,
+        4097
+      ],
+      "fixed": [
+        4898,
+        1302,
+        4097
+      ]
+    },
+    {
+      "nominal_denominator": 80,
+      "tv": 1216,
+      "standard": [
+        5780,
+        1980,
+        4099
+      ],
+      "fixed": [
+        4898,
+        1539,
+        4099
+      ]
+    },
+    {
+      "nominal_denominator": 100,
+      "tv": 1280,
+      "standard": [
+        5404,
+        1980,
+        4100
+      ],
+      "fixed": [
+        4898,
+        1727,
+        4100
+      ]
+    },
+    {
+      "nominal_denominator": 125,
+      "tv": 1344,
+      "standard": [
+        5106,
+        1980,
+        4100
+      ],
+      "fixed": [
+        4898,
+        1876,
+        4100
+      ]
+    },
+    {
+      "nominal_denominator": 160,
+      "tv": 1408,
+      "standard": [
+        4870,
+        1980,
+        4097
+      ],
+      "fixed": [
+        4898,
+        1994,
+        4097
+      ]
+    },
+    {
+      "nominal_denominator": 200,
+      "tv": 1472,
+      "standard": [
+        4682,
+        1980,
+        4097
+      ],
+      "fixed": [
+        4898,
+        2088,
+        4097
+      ]
+    },
+    {
+      "nominal_denominator": 250,
+      "tv": 1536,
+      "standard": [
+        4532,
+        1980,
+        4104
+      ],
+      "fixed": [
+        4898,
+        2163,
+        4104
+      ]
+    },
+    {
+      "nominal_denominator": 320,
+      "tv": 1600,
+      "standard": [
+        4414,
+        1980,
+        4102
+      ],
+      "fixed": [
+        4898,
+        2222,
+        4102
+      ]
+    },
+    {
+      "nominal_denominator": 400,
+      "tv": 1664,
+      "standard": [
+        4320,
+        1980,
+        4104
+      ],
+      "fixed": [
+        4898,
+        2269,
+        4104
+      ]
+    },
+    {
+      "nominal_denominator": 500,
+      "tv": 1728,
+      "standard": [
+        4246,
+        1980,
+        4098
+      ],
+      "fixed": [
+        4898,
+        2306,
+        4098
+      ]
+    },
+    {
+      "nominal_denominator": 640,
+      "tv": 1792,
+      "standard": [
+        4186,
+        1980,
+        4113
+      ],
+      "fixed": [
+        4898,
+        2336,
+        4113
+      ]
+    },
+    {
+      "nominal_denominator": 800,
+      "tv": 1856,
+      "standard": [
+        4138,
+        1980,
+        4140
+      ],
+      "fixed": [
+        4898,
+        2360,
+        4140
+      ]
+    },
+    {
+      "nominal_denominator": 1000,
+      "tv": 1920,
+      "standard": [
+        4102,
+        1980,
+        4115
+      ],
+      "fixed": [
+        4898,
+        2378,
+        4115
+      ]
+    },
+    {
+      "nominal_denominator": 1250,
+      "tv": 1984,
+      "standard": [
+        4072,
+        1980,
+        4134
+      ],
+      "fixed": [
+        4898,
+        2393,
+        4134
+      ]
+    },
+    {
+      "nominal_denominator": 1600,
+      "tv": 2048,
+      "standard": [
+        4048,
+        1980,
+        4168
+      ],
+      "fixed": [
+        4898,
+        2405,
+        4168
+      ]
+    },
+    {
+      "nominal_denominator": 2000,
+      "tv": 2112,
+      "standard": [
+        4030,
+        1980,
+        4149
+      ],
+      "fixed": [
+        4898,
+        2414,
+        4149
+      ]
+    },
+    {
+      "nominal_denominator": 2500,
+      "tv": 2176,
+      "standard": [
+        4014,
+        1980,
+        4254
+      ],
+      "fixed": [
+        4898,
+        2422,
+        4254
+      ]
+    },
+    {
+      "nominal_denominator": 3200,
+      "tv": 2240,
+      "standard": [
+        4004,
+        1980,
+        4129
+      ],
+      "fixed": [
+        4898,
+        2427,
+        4129
+      ]
+    },
+    {
+      "nominal_denominator": 4000,
+      "tv": 2304,
+      "standard": [
+        3994,
+        1980,
+        4218
+      ],
+      "fixed": [
+        4898,
+        2432,
+        4218
+      ]
+    }
+  ]
+}

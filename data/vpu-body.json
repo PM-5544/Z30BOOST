@@ -1,0 +1,316 @@
+{
+  "scope": "WB020 CPU0 only, nominal 48 MHz. Host-side wait, not hardware busy.",
+  "health": {
+    "profile": "H",
+    "count": 251,
+    "capacity": 4096,
+    "accepted_total": 251,
+    "overwritten": 0,
+    "lock_contention": false,
+    "lossless": true
+  },
+  "summary": {
+    "wait": {
+      "min": 105.125083,
+      "median": 106.046646,
+      "mean": 106.48125,
+      "max": 109.059604
+    },
+    "handoff_to_wait": {
+      "min": 0.145771,
+      "median": 0.183146,
+      "mean": 0.180758,
+      "max": 0.21825
+    },
+    "exit_to_return": {
+      "min": 0.048938,
+      "median": 0.060625,
+      "mean": 0.06163,
+      "max": 0.089646
+    },
+    "total": {
+      "min": 105.356229,
+      "median": 106.329604,
+      "mean": 106.723638,
+      "max": 109.279958
+    }
+  },
+  "overlap_count": 7,
+  "rows": [
+    {
+      "owner": 1,
+      "id": [
+        "0xc2be4464",
+        "0x1",
+        "0xc2be0334",
+        "0xbb429e00"
+      ],
+      "seq": [
+        46,
+        47,
+        63,
+        64
+      ],
+      "wait": 105.31516666666667,
+      "handoff_to_wait": 0.15327083333333333,
+      "exit_to_return": 0.060625,
+      "total": 105.5290625,
+      "launches": [
+        61
+      ]
+    },
+    {
+      "owner": 2,
+      "id": [
+        "0xc2be41f4",
+        "0x2",
+        "0xc2be01cc",
+        "0xb9645a00"
+      ],
+      "seq": [
+        65,
+        66,
+        82,
+        83
+      ],
+      "wait": 106.21383333333333,
+      "handoff_to_wait": 0.14577083333333332,
+      "exit_to_return": 0.07008333333333333,
+      "total": 106.4296875,
+      "launches": [
+        80
+      ]
+    },
+    {
+      "owner": 3,
+      "id": [
+        "0xc2be3f84",
+        "0x3",
+        "0xc2be0064",
+        "0xb7861600"
+      ],
+      "seq": [
+        84,
+        85,
+        116,
+        117
+      ],
+      "wait": 106.68,
+      "handoff_to_wait": 0.2029375,
+      "exit_to_return": 0.06814583333333334,
+      "total": 106.95108333333333,
+      "launches": [
+        99,
+        114
+      ]
+    },
+    {
+      "owner": 4,
+      "id": [
+        "0xc2be3d14",
+        "0x4",
+        "0xc2bdfefc",
+        "0xb5a7d200"
+      ],
+      "seq": [
+        118,
+        119,
+        135,
+        136
+      ],
+      "wait": 106.04664583333333,
+      "handoff_to_wait": 0.1933125,
+      "exit_to_return": 0.08964583333333333,
+      "total": 106.32960416666667,
+      "launches": [
+        133
+      ]
+    },
+    {
+      "owner": 5,
+      "id": [
+        "0xc2be4464",
+        "0x5",
+        "0xc2be0334",
+        "0xbb429e00"
+      ],
+      "seq": [
+        152,
+        153,
+        169,
+        170
+      ],
+      "wait": 105.19708333333334,
+      "handoff_to_wait": 0.19389583333333332,
+      "exit_to_return": 0.0548125,
+      "total": 105.44579166666666,
+      "launches": [
+        167
+      ]
+    },
+    {
+      "owner": 6,
+      "id": [
+        "0xc2be41f4",
+        "0x6",
+        "0xc2be01cc",
+        "0xb9645a00"
+      ],
+      "seq": [
+        171,
+        172,
+        188,
+        189
+      ],
+      "wait": 107.63770833333334,
+      "handoff_to_wait": 0.19214583333333332,
+      "exit_to_return": 0.05291666666666667,
+      "total": 107.88277083333334,
+      "launches": [
+        186
+      ]
+    },
+    {
+      "owner": 7,
+      "id": [
+        "0xc2be3aa4",
+        "0x7",
+        "0xc2bdfd94",
+        "0xb3c98e00"
+      ],
+      "seq": [
+        205,
+        206,
+        222,
+        223
+      ],
+      "wait": 105.25016666666667,
+      "handoff_to_wait": 0.21825,
+      "exit_to_return": 0.056375,
+      "total": 105.52479166666667,
+      "launches": [
+        220
+      ]
+    },
+    {
+      "owner": 8,
+      "id": [
+        "0xc2be3f84",
+        "0x8",
+        "0xc2be0064",
+        "0xb7861600"
+      ],
+      "seq": [
+        224,
+        225,
+        228,
+        229
+      ],
+      "wait": 105.30683333333333,
+      "handoff_to_wait": 0.184375,
+      "exit_to_return": 0.06797916666666666,
+      "total": 105.5591875,
+      "launches": []
+    },
+    {
+      "owner": 9,
+      "id": [
+        "0xc2be3d14",
+        "0x9",
+        "0xc2bdfefc",
+        "0xb5a7d200"
+      ],
+      "seq": [
+        230,
+        231,
+        232,
+        233
+      ],
+      "wait": 108.8515625,
+      "handoff_to_wait": 0.18314583333333334,
+      "exit_to_return": 0.051375,
+      "total": 109.08608333333333,
+      "launches": []
+    },
+    {
+      "owner": 10,
+      "id": [
+        "0xc2be3834",
+        "0xa",
+        "0xc2bdfc2c",
+        "0xb1eb4a00"
+      ],
+      "seq": [
+        234,
+        235,
+        237,
+        238
+      ],
+      "wait": 109.05960416666667,
+      "handoff_to_wait": 0.15772916666666667,
+      "exit_to_return": 0.062625,
+      "total": 109.27995833333334,
+      "launches": []
+    },
+    {
+      "owner": 11,
+      "id": [
+        "0xc2be4464",
+        "0xb",
+        "0xc2be0334",
+        "0xbb429e00"
+      ],
+      "seq": [
+        239,
+        240,
+        241,
+        242
+      ],
+      "wait": 105.12508333333334,
+      "handoff_to_wait": 0.18220833333333333,
+      "exit_to_return": 0.0489375,
+      "total": 105.35622916666667,
+      "launches": []
+    },
+    {
+      "owner": 12,
+      "id": [
+        "0xc2be41f4",
+        "0xc",
+        "0xc2be01cc",
+        "0xb9645a00"
+      ],
+      "seq": [
+        243,
+        244,
+        245,
+        246
+      ],
+      "wait": 108.40489583333333,
+      "handoff_to_wait": 0.16210416666666666,
+      "exit_to_return": 0.06514583333333333,
+      "total": 108.63214583333334,
+      "launches": []
+    },
+    {
+      "owner": 13,
+      "id": [
+        "0xc2be35c4",
+        "0xd",
+        "0xc2bdfac4",
+        "0xb00d0600"
+      ],
+      "seq": [
+        247,
+        248,
+        249,
+        250
+      ],
+      "wait": 105.16766666666666,
+      "handoff_to_wait": 0.18070833333333333,
+      "exit_to_return": 0.052520833333333336,
+      "total": 105.40089583333334,
+      "launches": []
+    }
+  ]
+}

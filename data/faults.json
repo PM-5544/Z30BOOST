@@ -1,0 +1,145 @@
+{
+  "passed": true,
+  "scope": "Unicorn, modeled RTOS and IO",
+  "cases": [
+    {
+      "case": "event_error",
+      "status": 31
+    },
+    {
+      "case": "create_error",
+      "status": 31
+    },
+    {
+      "case": "start_error",
+      "status": 31
+    },
+    {
+      "case": "no_entry",
+      "status": 31
+    },
+    {
+      "case": "cancel",
+      "status": 0
+    },
+    {
+      "case": "busy_arm",
+      "status": 4
+    },
+    {
+      "case": "no_A_receipt",
+      "status": 33,
+      "freed": 0
+    },
+    {
+      "case": "bad_key",
+      "status": 21,
+      "freed": 1
+    },
+    {
+      "case": "writer_error",
+      "status": 21,
+      "freed": 0
+    },
+    {
+      "case": "duplicate_A",
+      "status": 21,
+      "freed": 0
+    },
+    {
+      "case": "busy",
+      "status": 4,
+      "freed": 0
+    },
+    {
+      "case": "unreadable_A",
+      "status": 21,
+      "freed": 1
+    },
+    {
+      "case": "bad_file_id",
+      "status": 22,
+      "freed": 1
+    },
+    {
+      "case": "bad_preview_offset",
+      "status": 22,
+      "freed": 1
+    },
+    {
+      "case": "truncated_A",
+      "status": 5,
+      "freed": 1
+    },
+    {
+      "case": "wrong_model",
+      "status": 22,
+      "freed": 1
+    },
+    {
+      "case": "oom",
+      "status": 23,
+      "freed": 0
+    },
+    {
+      "case": "page_oom",
+      "status": 23,
+      "freed": 3
+    },
+    {
+      "case": "zero_log",
+      "status": 5,
+      "freed": 0
+    },
+    {
+      "case": "corrupt_log",
+      "status": 5,
+      "freed": 0
+    },
+    {
+      "case": "missed_E",
+      "status": 24,
+      "freed": 0
+    },
+    {
+      "case": "retargeted_B",
+      "status": 24,
+      "freed": 0
+    },
+    {
+      "case": "wrong_time",
+      "status": 24,
+      "freed": 0
+    },
+    {
+      "case": "orphan",
+      "status": 23,
+      "freed": 0
+    },
+    {
+      "case": "zero_header",
+      "status": 5,
+      "freed": 15
+    },
+    {
+      "case": "cut_A_jpeg",
+      "status": 22,
+      "freed": 15
+    },
+    {
+      "case": "missing_ack",
+      "status": 24,
+      "freed": 0
+    },
+    {
+      "case": "lost_irq",
+      "status": 24,
+      "freed": 0
+    },
+    {
+      "case": "duplicate_address",
+      "status": 24,
+      "freed": 0
+    }
+  ]
+}

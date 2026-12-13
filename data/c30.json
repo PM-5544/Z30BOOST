@@ -1,0 +1,1039 @@
+{
+  "clock_hz": 48000000,
+  "logs": [
+    {
+      "version": "v10.1",
+      "stock": 4590,
+      "writer_status": 0,
+      "files": 0,
+      "ticks": [
+        1746008457,
+        1747608736,
+        1749208535,
+        1750808553,
+        1752408608
+      ],
+      "delta_ms": [
+        33.33914583333333,
+        33.329145833333335,
+        33.333708333333334,
+        33.33447916666667
+      ],
+      "mean_fps": 29.999292204199556,
+      "ends": [
+        1747294106,
+        1748894195,
+        1750494302,
+        1752094147,
+        1753694181
+      ],
+      "ack": 1753700617,
+      "trace_health": {
+        "count": 326,
+        "lossless": false,
+        "dropped": 1,
+        "contention": 1,
+        "overflow": 0,
+        "qualification_flags": 0,
+        "irq_contended": false
+      },
+      "exposure": null,
+      "group": "001"
+    },
+    {
+      "version": "v10.1",
+      "stock": 4592,
+      "writer_status": 0,
+      "files": 5,
+      "ticks": [
+        607980553,
+        609580537,
+        611180552,
+        612780629,
+        614380590
+      ],
+      "delta_ms": [
+        33.333,
+        33.333645833333335,
+        33.3349375,
+        33.332520833333334
+      ],
+      "mean_fps": 29.99982656350268,
+      "ends": [
+        609266153,
+        610866171,
+        612466224,
+        614066222,
+        615666278
+      ],
+      "ack": 615673698,
+      "trace_health": {
+        "count": 298,
+        "lossless": true,
+        "dropped": 0,
+        "contention": 0,
+        "overflow": 0,
+        "qualification_flags": 0,
+        "irq_contended": false
+      },
+      "exposure": null,
+      "group": "002"
+    },
+    {
+      "version": "v10.2",
+      "stock": 4593,
+      "writer_status": 0,
+      "files": 5,
+      "ticks": [
+        543407237,
+        545007422,
+        546607215,
+        548207239,
+        549807256
+      ],
+      "delta_ms": [
+        33.3371875,
+        33.32902083333333,
+        33.33383333333333,
+        33.3336875
+      ],
+      "mean_fps": 29.999910937764405,
+      "ends": [
+        544692894,
+        546292873,
+        547892843,
+        549492864,
+        551092946
+      ],
+      "ack": 551099936,
+      "trace_health": {
+        "count": 304,
+        "lossless": true,
+        "dropped": 0,
+        "contention": 0,
+        "overflow": 0,
+        "qualification_flags": 0,
+        "irq_contended": false
+      },
+      "exposure": {
+        "plan": {
+          "rejection": 0,
+          "source_lines": 4138,
+          "source_b8": 1980,
+          "fine_bc": 4140,
+          "applied_lines": 4898,
+          "applied_b8": 2360,
+          "line_cycles": 490,
+          "overhead_ns": 5640,
+          "apex_den": 192,
+          "apex_tv": 1856,
+          "alternate": 0,
+          "source_delta": 178,
+          "applied_delta": 178
+        },
+        "packet": {
+          "expected": 2360,
+          "formatted_b8": 2360,
+          "companion": 0,
+          "applied_lines": 4898,
+          "request_b8": 2360,
+          "fine_bc": 4140,
+          "matched_once": true,
+          "sensor_latch_verified": false
+        },
+        "nominal_integration_us": 1217.028888888889,
+        "physical_integration_measured": false
+      },
+      "group": "000"
+    }
+  ],
+  "photos": [
+    {
+      "file": "DSC_4590.NEF",
+      "peak": 4095,
+      "clipped": 2638735,
+      "clipped_pct": 12.639556828632742
+    },
+    {
+      "file": "DSC_4591.NEF",
+      "peak": 1255,
+      "clipped": 0,
+      "code": 2304,
+      "clipped_pct": 0.0
+    },
+    {
+      "file": "DSC_4592.NEF",
+      "peak": 4095,
+      "clipped": 2901331,
+      "clipped_pct": 13.897393278663397
+    },
+    {
+      "file": "DSC_4593.NEF",
+      "peak": 1190,
+      "clipped": 0,
+      "clipped_pct": 0.0
+    },
+    {
+      "file": "F5A000.NEF",
+      "peak": 1190,
+      "clipped": 0,
+      "code": 6076,
+      "clipped_pct": 0.0
+    },
+    {
+      "file": "F5B000.NEF",
+      "peak": 1127,
+      "clipped": 0,
+      "code": 6078,
+      "clipped_pct": 0.0
+    },
+    {
+      "file": "F5C000.NEF",
+      "peak": 1136,
+      "clipped": 0,
+      "code": 6080,
+      "clipped_pct": 0.0
+    },
+    {
+      "file": "F5D000.NEF",
+      "peak": 1099,
+      "clipped": 0,
+      "code": 6082,
+      "clipped_pct": 0.0
+    },
+    {
+      "file": "F5E000.NEF",
+      "peak": 1207,
+      "clipped": 0,
+      "code": 6084,
+      "clipped_pct": 0.0
+    }
+  ],
+  "frames": [
+    {
+      "file": "F5A000.NEF",
+      "bytes": 34077440,
+      "raw_offset": 2762240,
+      "raw_bytes": 31315200,
+      "raw_pixels": 20876800,
+      "LibRaw_vs_TIFF_mismatch": 0,
+      "LibRaw_vs_LE_DMA_mismatch": null,
+      "previews": [
+        [
+          5568,
+          3712
+        ],
+        [
+          1620,
+          1080
+        ],
+        [
+          640,
+          424
+        ],
+        [
+          160,
+          120
+        ]
+      ],
+      "compression": 1,
+      "flagged_rows": 0
+    },
+    {
+      "file": "F5B000.NEF",
+      "bytes": 39917312,
+      "raw_offset": 8602112,
+      "raw_bytes": 31315200,
+      "raw_pixels": 20876800,
+      "LibRaw_vs_TIFF_mismatch": 0,
+      "LibRaw_vs_LE_DMA_mismatch": null,
+      "previews": [
+        [
+          5568,
+          3712
+        ],
+        [
+          1620,
+          1080
+        ],
+        [
+          640,
+          424
+        ],
+        [
+          160,
+          120
+        ]
+      ],
+      "compression": 1,
+      "flagged_rows": 0
+    },
+    {
+      "file": "F5C000.NEF",
+      "bytes": 39900416,
+      "raw_offset": 8585216,
+      "raw_bytes": 31315200,
+      "raw_pixels": 20876800,
+      "LibRaw_vs_TIFF_mismatch": 0,
+      "LibRaw_vs_LE_DMA_mismatch": null,
+      "previews": [
+        [
+          5568,
+          3712
+        ],
+        [
+          1620,
+          1080
+        ],
+        [
+          640,
+          424
+        ],
+        [
+          160,
+          120
+        ]
+      ],
+      "compression": 1,
+      "flagged_rows": 0
+    },
+    {
+      "file": "F5D000.NEF",
+      "bytes": 39898880,
+      "raw_offset": 8583680,
+      "raw_bytes": 31315200,
+      "raw_pixels": 20876800,
+      "LibRaw_vs_TIFF_mismatch": 0,
+      "LibRaw_vs_LE_DMA_mismatch": null,
+      "previews": [
+        [
+          5568,
+          3712
+        ],
+        [
+          1620,
+          1080
+        ],
+        [
+          640,
+          424
+        ],
+        [
+          160,
+          120
+        ]
+      ],
+      "compression": 1,
+      "flagged_rows": 0
+    },
+    {
+      "file": "F5E000.NEF",
+      "bytes": 39908096,
+      "raw_offset": 8592896,
+      "raw_bytes": 31315200,
+      "raw_pixels": 20876800,
+      "LibRaw_vs_TIFF_mismatch": 0,
+      "LibRaw_vs_LE_DMA_mismatch": null,
+      "previews": [
+        [
+          5568,
+          3712
+        ],
+        [
+          1620,
+          1080
+        ],
+        [
+          640,
+          424
+        ],
+        [
+          160,
+          120
+        ]
+      ],
+      "compression": 1,
+      "flagged_rows": 0
+    }
+  ],
+  "file_bytes": 193702144,
+  "inherited": [
+    "Nikon:FocusMode",
+    "Nikon:WhiteBalance",
+    "Nikon:WB_RBLevels",
+    "Nikon:BlackLevel",
+    "Nikon:PictureControlName",
+    "Nikon:PictureControlBase",
+    "Nikon:FilterEffect",
+    "Nikon:Lens",
+    "Nikon:LensID",
+    "Nikon:DistortionCorrection",
+    "Nikon:AutoDistortionControl",
+    "Nikon:VignetteControl",
+    "Nikon:DiffractionCompensation",
+    "ExifIFD:LensModel",
+    "ExifIFD:ExposureTime",
+    "ExifIFD:FNumber",
+    "ExifIFD:ISO",
+    "Nikon:ColorSpace"
+  ],
+  "error_replay": {
+    "scope": "Only contention count and DCF number from 001; other state modeled. The control stops deliberately at the encoder allocator (23). No body memory or SD writes.",
+    "cases": [
+      {
+        "task_contention": 1,
+        "exported_log_dropped": 1,
+        "menu_status": 24,
+        "attempted_encoder_allocation": false
+      },
+      {
+        "task_contention": 0,
+        "exported_log_dropped": 0,
+        "menu_status": 23,
+        "attempted_encoder_allocation": true
+      }
+    ]
+  },
+  "stock_4593_vs_A_changed": 0,
+  "v10": [
+    {
+      "stock": "DSC_4586.NEF",
+      "A_samples_different": 0,
+      "total_A_samples": 20876800,
+      "whole_session_lossless": true,
+      "native_chain_checked": true,
+      "ticks": [
+        977430009,
+        979030064,
+        980629994,
+        982229996,
+        983830013
+      ],
+      "mean_fps": 29.999981250011718,
+      "frames": [
+        {
+          "file": "F5A000.NEF",
+          "raw_pixels": 20876800,
+          "LibRaw_vs_TIFF_mismatch": 0,
+          "previews": [
+            [
+              768,
+              512
+            ],
+            [
+              384,
+              256
+            ],
+            [
+              240,
+              160
+            ],
+            [
+              160,
+              120
+            ]
+          ],
+          "flagged_rows": 0
+        },
+        {
+          "file": "F5B000.NEF",
+          "raw_pixels": 20876800,
+          "LibRaw_vs_TIFF_mismatch": 0,
+          "previews": [
+            [
+              768,
+              512
+            ],
+            [
+              384,
+              256
+            ],
+            [
+              240,
+              160
+            ],
+            [
+              160,
+              120
+            ]
+          ],
+          "flagged_rows": 0
+        },
+        {
+          "file": "F5C000.NEF",
+          "raw_pixels": 20876800,
+          "LibRaw_vs_TIFF_mismatch": 0,
+          "previews": [
+            [
+              768,
+              512
+            ],
+            [
+              384,
+              256
+            ],
+            [
+              240,
+              160
+            ],
+            [
+              160,
+              120
+            ]
+          ],
+          "flagged_rows": 0
+        },
+        {
+          "file": "F5D000.NEF",
+          "raw_pixels": 20876800,
+          "LibRaw_vs_TIFF_mismatch": 0,
+          "previews": [
+            [
+              768,
+              512
+            ],
+            [
+              384,
+              256
+            ],
+            [
+              240,
+              160
+            ],
+            [
+              160,
+              120
+            ]
+          ],
+          "flagged_rows": 0
+        },
+        {
+          "file": "F5E000.NEF",
+          "raw_pixels": 20876800,
+          "LibRaw_vs_TIFF_mismatch": 0,
+          "previews": [
+            [
+              768,
+              512
+            ],
+            [
+              384,
+              256
+            ],
+            [
+              240,
+              160
+            ],
+            [
+              160,
+              120
+            ]
+          ],
+          "flagged_rows": 0
+        }
+      ]
+    },
+    {
+      "stock": "DSC_4587.NEF",
+      "A_samples_different": 0,
+      "total_A_samples": 20876800,
+      "whole_session_lossless": true,
+      "native_chain_checked": true,
+      "ticks": [
+        767103101,
+        768703062,
+        770303074,
+        771903101,
+        773503115
+      ],
+      "mean_fps": 29.999934375143553,
+      "frames": [
+        {
+          "file": "F5A001.NEF",
+          "raw_pixels": 20876800,
+          "LibRaw_vs_TIFF_mismatch": 0,
+          "previews": [
+            [
+              768,
+              512
+            ],
+            [
+              384,
+              256
+            ],
+            [
+              240,
+              160
+            ],
+            [
+              160,
+              120
+            ]
+          ],
+          "flagged_rows": 0
+        },
+        {
+          "file": "F5B001.NEF",
+          "raw_pixels": 20876800,
+          "LibRaw_vs_TIFF_mismatch": 0,
+          "previews": [
+            [
+              768,
+              512
+            ],
+            [
+              384,
+              256
+            ],
+            [
+              240,
+              160
+            ],
+            [
+              160,
+              120
+            ]
+          ],
+          "flagged_rows": 0
+        },
+        {
+          "file": "F5C001.NEF",
+          "raw_pixels": 20876800,
+          "LibRaw_vs_TIFF_mismatch": 0,
+          "previews": [
+            [
+              768,
+              512
+            ],
+            [
+              384,
+              256
+            ],
+            [
+              240,
+              160
+            ],
+            [
+              160,
+              120
+            ]
+          ],
+          "flagged_rows": 0
+        },
+        {
+          "file": "F5D001.NEF",
+          "raw_pixels": 20876800,
+          "LibRaw_vs_TIFF_mismatch": 0,
+          "previews": [
+            [
+              768,
+              512
+            ],
+            [
+              384,
+              256
+            ],
+            [
+              240,
+              160
+            ],
+            [
+              160,
+              120
+            ]
+          ],
+          "flagged_rows": 0
+        },
+        {
+          "file": "F5E001.NEF",
+          "raw_pixels": 20876800,
+          "LibRaw_vs_TIFF_mismatch": 0,
+          "previews": [
+            [
+              768,
+              512
+            ],
+            [
+              384,
+              256
+            ],
+            [
+              240,
+              160
+            ],
+            [
+              160,
+              120
+            ]
+          ],
+          "flagged_rows": 0
+        }
+      ]
+    }
+  ],
+  "v101_pair": {
+    "common": {
+      "ExposureTime": 0.00125,
+      "ISO": 2000,
+      "FNumber": 3.5,
+      "ExposureCompensation": 1.666666667,
+      "FocalLength": 16,
+      "ExposureMode": 1
+    },
+    "origin": "Two stock DCIM NEFs, 14.96 s apart, no controlled light meter",
+    "whole_trace_lossless": true,
+    "TG87_ticks": [
+      2264472152,
+      2266072147,
+      2267672326,
+      2269272159,
+      2270872157
+    ],
+    "mean_boundary_fps": 29.99997656251831,
+    "F5A_vs_DSC4589_different_samples": 0,
+    "region": "x=[4000,4700), y=[320,3360), paired greens minus 252, 19x5 tile-mean ratios. Approximate; pose and lighting not locked.",
+    "samples": [
+      {
+        "file": "DSC_4588.NEF",
+        "full_clip": 0,
+        "full_clip_pct": 0.0,
+        "active_clip_pct": 0.0,
+        "green_patch_median_dn": 28.145090103149414,
+        "patch_ratio_p25_median_p75": [
+          1.0,
+          1.0,
+          1.0
+        ],
+        "patch_delta_EV": 0.0
+      },
+      {
+        "file": "DSC_4589.NEF",
+        "full_clip": 2163276,
+        "full_clip_pct": 10.362105303494788,
+        "active_clip_pct": 10.46657857089774,
+        "green_patch_median_dn": 630.8153686523438,
+        "patch_ratio_p25_median_p75": [
+          21.43472385406494,
+          22.714859008789062,
+          24.012904167175293
+        ],
+        "patch_delta_EV": 4.505564445496542
+      },
+      {
+        "file": "F5A000.NEF",
+        "full_clip": 2163276,
+        "full_clip_pct": 10.362105303494788,
+        "active_clip_pct": 10.46657857089774,
+        "green_patch_median_dn": 630.8153686523438,
+        "patch_ratio_p25_median_p75": [
+          21.43472385406494,
+          22.714859008789062,
+          24.012904167175293
+        ],
+        "patch_delta_EV": 4.505564445496542
+      },
+      {
+        "file": "F5B000.NEF",
+        "full_clip": 2357527,
+        "full_clip_pct": 11.292568784488044,
+        "active_clip_pct": 11.406423211144965,
+        "green_patch_median_dn": 629.0192260742188,
+        "patch_ratio_p25_median_p75": [
+          21.429393768310547,
+          22.723094940185547,
+          24.01046085357666
+        ],
+        "patch_delta_EV": 4.506087441647568
+      },
+      {
+        "file": "F5C000.NEF",
+        "full_clip": 2352087,
+        "full_clip_pct": 11.266511151134273,
+        "active_clip_pct": 11.380102858390309,
+        "green_patch_median_dn": 627.8214111328125,
+        "patch_ratio_p25_median_p75": [
+          21.44972324371338,
+          22.644399642944336,
+          23.968172073364258
+        ],
+        "patch_delta_EV": 4.501082385495149
+      },
+      {
+        "file": "F5D000.NEF",
+        "full_clip": 2353817,
+        "full_clip_pct": 11.274797861741263,
+        "active_clip_pct": 11.388473117630301,
+        "green_patch_median_dn": 624.7530517578125,
+        "patch_ratio_p25_median_p75": [
+          21.436960220336914,
+          22.571592330932617,
+          23.943626403808594
+        ],
+        "patch_delta_EV": 4.496436293076281
+      },
+      {
+        "file": "F5E000.NEF",
+        "full_clip": 2353242,
+        "full_clip_pct": 11.272043608215819,
+        "active_clip_pct": 11.385691095050534,
+        "green_patch_median_dn": 622.388671875,
+        "patch_ratio_p25_median_p75": [
+          21.3826265335083,
+          22.521968841552734,
+          23.907248497009277
+        ],
+        "patch_delta_EV": 4.493261046363546
+      }
+    ]
+  },
+  "windows_v10": [
+    {
+      "Source": "100NZ_30",
+      "File": "DSC_4586.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumb": "1024x682"
+    },
+    {
+      "Source": "100NZ_30",
+      "File": "DSC_4587.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumb": "1024x682"
+    },
+    {
+      "Source": "Z30",
+      "File": "F5A000.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "768x512",
+      "Thumb": "768x512"
+    },
+    {
+      "Source": "Z30",
+      "File": "F5A001.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "768x512",
+      "Thumb": "768x512"
+    },
+    {
+      "Source": "Z30",
+      "File": "F5B000.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "768x512",
+      "Thumb": "768x512"
+    },
+    {
+      "Source": "Z30",
+      "File": "F5B001.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "768x512",
+      "Thumb": "768x512"
+    },
+    {
+      "Source": "Z30",
+      "File": "F5C000.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "768x512",
+      "Thumb": "768x512"
+    },
+    {
+      "Source": "Z30",
+      "File": "F5C001.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "768x512",
+      "Thumb": "768x512"
+    },
+    {
+      "Source": "Z30",
+      "File": "F5D000.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "768x512",
+      "Thumb": "768x512"
+    },
+    {
+      "Source": "Z30",
+      "File": "F5D001.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "768x512",
+      "Thumb": "768x512"
+    },
+    {
+      "Source": "Z30",
+      "File": "F5E000.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "768x512",
+      "Thumb": "768x512"
+    },
+    {
+      "Source": "Z30",
+      "File": "F5E001.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "768x512",
+      "Thumb": "768x512"
+    },
+    {
+      "Source": "full-preview",
+      "File": "F5A000.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumb": "1024x682"
+    },
+    {
+      "Source": "full-preview",
+      "File": "F5A001.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumb": "1024x682"
+    },
+    {
+      "Source": "full-preview",
+      "File": "F5B000.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumb": "1024x682"
+    },
+    {
+      "Source": "full-preview",
+      "File": "F5B001.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumb": "1024x682"
+    },
+    {
+      "Source": "full-preview",
+      "File": "F5C000.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumb": "1024x682"
+    },
+    {
+      "Source": "full-preview",
+      "File": "F5C001.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumb": "1024x682"
+    },
+    {
+      "Source": "full-preview",
+      "File": "F5D000.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumb": "1024x682"
+    },
+    {
+      "Source": "full-preview",
+      "File": "F5D001.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumb": "1024x682"
+    },
+    {
+      "Source": "full-preview",
+      "File": "F5E000.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumb": "1024x682"
+    },
+    {
+      "Source": "full-preview",
+      "File": "F5E001.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumb": "1024x682"
+    }
+  ],
+  "windows_v101_replay": [
+    {
+      "File": "F5A000.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumbnail": "1024x682"
+    },
+    {
+      "File": "F5B000.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumbnail": "1024x682"
+    },
+    {
+      "File": "F5C000.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumbnail": "1024x682"
+    },
+    {
+      "File": "F5D000.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumbnail": "1024x682"
+    },
+    {
+      "File": "F5E000.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumbnail": "1024x682"
+    },
+    {
+      "File": "F5A001.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumbnail": "1024x682"
+    },
+    {
+      "File": "F5B001.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumbnail": "1024x682"
+    },
+    {
+      "File": "F5C001.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumbnail": "1024x682"
+    },
+    {
+      "File": "F5D001.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumbnail": "1024x682"
+    },
+    {
+      "File": "F5E001.NEF",
+      "Codec": "Microsoft Raw Image Decoder",
+      "Frame": "5600x3728",
+      "Preview": "5568x3712",
+      "Thumbnail": "1024x682"
+    }
+  ]
+}

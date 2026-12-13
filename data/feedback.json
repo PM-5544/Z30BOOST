@@ -1,0 +1,805 @@
+{
+  "scope": "Previous-frame predictor is conditional. Retry inputs are inferred, not measured.",
+  "summary": {
+    "groups": {
+      "floor": 19,
+      "prior_compatible": 57,
+      "retry_candidate": 8
+    },
+    "short": {
+      "min": 53.581292,
+      "median": 58.534969,
+      "mean": 60.012015,
+      "max": 76.858187
+    },
+    "candidate": {
+      "min": 115.846354,
+      "median": 126.207198,
+      "mean": 124.212182,
+      "max": 128.753292
+    },
+    "short_serial_fps": 16.663329965784584
+  },
+  "rows": [
+    {
+      "owner": 1,
+      "file": "WB011-1",
+      "scale": 4259,
+      "prior_prediction": null,
+      "group": "floor",
+      "main_ms": 54.37325,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 2,
+      "file": "WB011-2",
+      "scale": 6039,
+      "prior_prediction": 6039,
+      "group": "prior_compatible",
+      "main_ms": 54.710770833333335,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 3,
+      "file": "WB011-3",
+      "scale": 4259,
+      "prior_prediction": 8185,
+      "group": "floor",
+      "main_ms": 56.27489583333333,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 4,
+      "file": "WB011-4",
+      "scale": 8418,
+      "prior_prediction": 5240,
+      "group": "retry_candidate",
+      "main_ms": 127.401875,
+      "possible_first_report_from_4259": [
+        7589184,
+        7750655
+      ]
+    },
+    {
+      "owner": 5,
+      "file": "WB011-5",
+      "scale": 8878,
+      "prior_prediction": 8878,
+      "group": "prior_compatible",
+      "main_ms": 54.1348125,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 6,
+      "file": "WB011-6",
+      "scale": 4259,
+      "prior_prediction": 8392,
+      "group": "floor",
+      "main_ms": 75.88541666666667,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 7,
+      "file": "WB011-7",
+      "scale": 6039,
+      "prior_prediction": 6039,
+      "group": "prior_compatible",
+      "main_ms": 56.268479166666665,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 8,
+      "file": "WB011-8",
+      "scale": 7430,
+      "prior_prediction": 7430,
+      "group": "prior_compatible",
+      "main_ms": 53.581291666666665,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 9,
+      "file": "WB011-9",
+      "scale": 6269,
+      "prior_prediction": 6269,
+      "group": "prior_compatible",
+      "main_ms": 54.6175625,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 10,
+      "file": "WB011-10",
+      "scale": 6979,
+      "prior_prediction": 6979,
+      "group": "prior_compatible",
+      "main_ms": 54.3975,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 11,
+      "file": "WB011-11",
+      "scale": 6597,
+      "prior_prediction": 6597,
+      "group": "prior_compatible",
+      "main_ms": 61.132583333333336,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 12,
+      "file": "WB011-12",
+      "scale": 5231,
+      "prior_prediction": 5231,
+      "group": "prior_compatible",
+      "main_ms": 58.513979166666665,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 13,
+      "file": "WB011-13",
+      "scale": 6763,
+      "prior_prediction": 6763,
+      "group": "prior_compatible",
+      "main_ms": 58.83625,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 14,
+      "file": "WB011-14",
+      "scale": 8102,
+      "prior_prediction": 6049,
+      "group": "retry_candidate",
+      "main_ms": 128.03914583333332,
+      "possible_first_report_from_4259": [
+        7427712,
+        7589183
+      ]
+    },
+    {
+      "owner": 15,
+      "file": "WB011-15",
+      "scale": 4259,
+      "prior_prediction": 8545,
+      "group": "floor",
+      "main_ms": 57.113395833333335,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 16,
+      "file": "WB011-16",
+      "scale": 8418,
+      "prior_prediction": 6039,
+      "group": "retry_candidate",
+      "main_ms": 121.24285416666666,
+      "possible_first_report_from_4259": [
+        7589184,
+        7750655
+      ]
+    },
+    {
+      "owner": 17,
+      "file": "WB011-17",
+      "scale": 9371,
+      "prior_prediction": 9371,
+      "group": "prior_compatible",
+      "main_ms": 63.247145833333335,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 18,
+      "file": "WB011-18",
+      "scale": 6955,
+      "prior_prediction": 6955,
+      "group": "prior_compatible",
+      "main_ms": 55.7680625,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 19,
+      "file": "WB011-19",
+      "scale": 8557,
+      "prior_prediction": 8557,
+      "group": "prior_compatible",
+      "main_ms": 55.46404166666667,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 20,
+      "file": "WB011-20",
+      "scale": 7219,
+      "prior_prediction": 7219,
+      "group": "prior_compatible",
+      "main_ms": 60.12479166666667,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 21,
+      "file": "WB011-21",
+      "scale": 4259,
+      "prior_prediction": 7219,
+      "group": "floor",
+      "main_ms": 58.5870625,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 22,
+      "file": "WB011-22",
+      "scale": 5240,
+      "prior_prediction": 5240,
+      "group": "prior_compatible",
+      "main_ms": 65.14429166666666,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 23,
+      "file": "WB011-23",
+      "scale": 5526,
+      "prior_prediction": 5526,
+      "group": "prior_compatible",
+      "main_ms": 65.45270833333333,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 24,
+      "file": "WB011-24",
+      "scale": 6151,
+      "prior_prediction": 6151,
+      "group": "prior_compatible",
+      "main_ms": 54.6774375,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 25,
+      "file": "WB011-25",
+      "scale": 5814,
+      "prior_prediction": 5814,
+      "group": "prior_compatible",
+      "main_ms": 56.2890625,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 26,
+      "file": "WB011-26",
+      "scale": 6472,
+      "prior_prediction": 6472,
+      "group": "prior_compatible",
+      "main_ms": 58.27397916666666,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 27,
+      "file": "WB011-27",
+      "scale": 7205,
+      "prior_prediction": 7205,
+      "group": "prior_compatible",
+      "main_ms": 56.469,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 28,
+      "file": "WB011-28",
+      "scale": 6810,
+      "prior_prediction": 6810,
+      "group": "prior_compatible",
+      "main_ms": 76.8581875,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 29,
+      "file": "WB011-29",
+      "scale": 4259,
+      "prior_prediction": 6437,
+      "group": "floor",
+      "main_ms": 61.67189583333333,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 30,
+      "file": "WB011-30",
+      "scale": 7486,
+      "prior_prediction": 4991,
+      "group": "retry_candidate",
+      "main_ms": 125.739875,
+      "possible_first_report_from_4259": [
+        7104768,
+        7266239
+      ]
+    },
+    {
+      "owner": 31,
+      "file": "WB011-31",
+      "scale": 7895,
+      "prior_prediction": 7895,
+      "group": "prior_compatible",
+      "main_ms": 56.486583333333336,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 32,
+      "file": "WB011-32",
+      "scale": 8789,
+      "prior_prediction": 8789,
+      "group": "prior_compatible",
+      "main_ms": 60.3439375,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 33,
+      "file": "WB011-33",
+      "scale": 4259,
+      "prior_prediction": 7415,
+      "group": "floor",
+      "main_ms": 55.61385416666667,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 34,
+      "file": "WB011-34",
+      "scale": 5506,
+      "prior_prediction": 5506,
+      "group": "prior_compatible",
+      "main_ms": 65.1908125,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 35,
+      "file": "WB011-35",
+      "scale": 6774,
+      "prior_prediction": 6774,
+      "group": "prior_compatible",
+      "main_ms": 55.370333333333335,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 36,
+      "file": "WB011-36",
+      "scale": 6403,
+      "prior_prediction": 6403,
+      "group": "prior_compatible",
+      "main_ms": 57.04839583333333,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 37,
+      "file": "WB011-37",
+      "scale": 6403,
+      "prior_prediction": 6403,
+      "group": "prior_compatible",
+      "main_ms": 54.934375,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 38,
+      "file": "WB011-38",
+      "scale": 5402,
+      "prior_prediction": 5402,
+      "group": "prior_compatible",
+      "main_ms": 60.114,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 39,
+      "file": "WB011-39",
+      "scale": 6646,
+      "prior_prediction": 6646,
+      "group": "prior_compatible",
+      "main_ms": 54.6756875,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 40,
+      "file": "WB011-40",
+      "scale": 5945,
+      "prior_prediction": 5945,
+      "group": "prior_compatible",
+      "main_ms": 64.405,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 41,
+      "file": "WB011-41",
+      "scale": 8418,
+      "prior_prediction": 5317,
+      "group": "retry_candidate",
+      "main_ms": 115.84635416666667,
+      "possible_first_report_from_4259": [
+        7589184,
+        7750655
+      ]
+    },
+    {
+      "owner": 42,
+      "file": "WB011-42",
+      "scale": 4259,
+      "prior_prediction": 9371,
+      "group": "floor",
+      "main_ms": 54.7498125,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 43,
+      "file": "WB011-43",
+      "scale": 4741,
+      "prior_prediction": 4741,
+      "group": "prior_compatible",
+      "main_ms": 60.4291875,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 44,
+      "file": "WB011-44",
+      "scale": 5000,
+      "prior_prediction": 5000,
+      "group": "prior_compatible",
+      "main_ms": 54.803041666666665,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 45,
+      "file": "WB011-45",
+      "scale": 5859,
+      "prior_prediction": 5859,
+      "group": "prior_compatible",
+      "main_ms": 64.8064375,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 46,
+      "file": "WB011-46",
+      "scale": 5859,
+      "prior_prediction": 5859,
+      "group": "prior_compatible",
+      "main_ms": 54.78325,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 47,
+      "file": "WB011-47",
+      "scale": 6179,
+      "prior_prediction": 6179,
+      "group": "prior_compatible",
+      "main_ms": 56.5223125,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 48,
+      "file": "WB011-48",
+      "scale": 5841,
+      "prior_prediction": 5841,
+      "group": "prior_compatible",
+      "main_ms": 60.08889583333333,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 49,
+      "file": "WB011-49",
+      "scale": 4259,
+      "prior_prediction": 6502,
+      "group": "floor",
+      "main_ms": 56.346625,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 50,
+      "file": "WB011-50",
+      "scale": 4259,
+      "prior_prediction": 4259,
+      "group": "prior_compatible",
+      "main_ms": 60.26795833333333,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 51,
+      "file": "WB011-51",
+      "scale": 5240,
+      "prior_prediction": 5240,
+      "group": "prior_compatible",
+      "main_ms": 58.555958333333336,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 52,
+      "file": "WB011-52",
+      "scale": 6140,
+      "prior_prediction": 6140,
+      "group": "prior_compatible",
+      "main_ms": 55.810520833333335,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 53,
+      "file": "WB011-53",
+      "scale": 4259,
+      "prior_prediction": 6475,
+      "group": "floor",
+      "main_ms": 55.565416666666664,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 54,
+      "file": "WB011-54",
+      "scale": 4259,
+      "prior_prediction": 4259,
+      "group": "prior_compatible",
+      "main_ms": 55.262479166666665,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 55,
+      "file": "WB011-55",
+      "scale": 5240,
+      "prior_prediction": 5240,
+      "group": "prior_compatible",
+      "main_ms": 60.8165625,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 56,
+      "file": "WB011-56",
+      "scale": 5833,
+      "prior_prediction": 5833,
+      "group": "prior_compatible",
+      "main_ms": 54.659,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 57,
+      "file": "WB011-57",
+      "scale": 4259,
+      "prior_prediction": 5833,
+      "group": "floor",
+      "main_ms": 61.0675,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 58,
+      "file": "WB011-58",
+      "scale": 4259,
+      "prior_prediction": 4259,
+      "group": "prior_compatible",
+      "main_ms": 55.2139375,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 59,
+      "file": "WB011-59",
+      "scale": 4259,
+      "prior_prediction": 4259,
+      "group": "prior_compatible",
+      "main_ms": 55.724291666666666,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 60,
+      "file": "WB011-60",
+      "scale": 4259,
+      "prior_prediction": 4259,
+      "group": "prior_compatible",
+      "main_ms": 59.571583333333336,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 61,
+      "file": "WB011-61",
+      "scale": 4259,
+      "prior_prediction": 4259,
+      "group": "prior_compatible",
+      "main_ms": 56.74166666666667,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 62,
+      "file": "WB011-62",
+      "scale": 4259,
+      "prior_prediction": 4259,
+      "group": "prior_compatible",
+      "main_ms": 54.8165,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 63,
+      "file": "WB011-63",
+      "scale": 4259,
+      "prior_prediction": 4741,
+      "group": "floor",
+      "main_ms": 59.6273125,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 64,
+      "file": "WB011-64",
+      "scale": 5506,
+      "prior_prediction": 5506,
+      "group": "prior_compatible",
+      "main_ms": 55.05675,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 65,
+      "file": "WB011-65",
+      "scale": 4259,
+      "prior_prediction": 6129,
+      "group": "floor",
+      "main_ms": 55.64758333333333,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 66,
+      "file": "WB011-66",
+      "scale": 4259,
+      "prior_prediction": 4259,
+      "group": "prior_compatible",
+      "main_ms": 59.389520833333336,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 67,
+      "file": "WB011-67",
+      "scale": 4259,
+      "prior_prediction": 4259,
+      "group": "prior_compatible",
+      "main_ms": 66.76185416666667,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 68,
+      "file": "WB011-68",
+      "scale": 4491,
+      "prior_prediction": 4491,
+      "group": "prior_compatible",
+      "main_ms": 68.4785625,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 69,
+      "file": "WB011-69",
+      "scale": 4491,
+      "prior_prediction": 4491,
+      "group": "prior_compatible",
+      "main_ms": 71.08297916666666,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 70,
+      "file": "WB011-70",
+      "scale": 4259,
+      "prior_prediction": 4491,
+      "group": "floor",
+      "main_ms": 68.03975,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 71,
+      "file": "WB011-71",
+      "scale": 4259,
+      "prior_prediction": 4259,
+      "group": "prior_compatible",
+      "main_ms": 67.2030625,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 72,
+      "file": "WB011-72",
+      "scale": 4259,
+      "prior_prediction": 4259,
+      "group": "prior_compatible",
+      "main_ms": 60.02220833333333,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 73,
+      "file": "WB011-73",
+      "scale": 4259,
+      "prior_prediction": 6039,
+      "group": "floor",
+      "main_ms": 69.0704375,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 74,
+      "file": "WB011-74",
+      "scale": 6887,
+      "prior_prediction": 4259,
+      "group": "retry_candidate",
+      "main_ms": 128.75329166666666,
+      "possible_first_report_from_4259": [
+        6781824,
+        6943295
+      ]
+    },
+    {
+      "owner": 75,
+      "file": "WB011-75",
+      "scale": 7263,
+      "prior_prediction": 7263,
+      "group": "prior_compatible",
+      "main_ms": 70.34785416666666,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 76,
+      "file": "WB011-76",
+      "scale": 4259,
+      "prior_prediction": 6496,
+      "group": "floor",
+      "main_ms": 69.15914583333333,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 77,
+      "file": "WB011-77",
+      "scale": 4259,
+      "prior_prediction": 4259,
+      "group": "prior_compatible",
+      "main_ms": 66.82170833333333,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 78,
+      "file": "WB011-78",
+      "scale": 5506,
+      "prior_prediction": 5506,
+      "group": "prior_compatible",
+      "main_ms": 64.59891666666667,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 79,
+      "file": "WB011-79",
+      "scale": 4259,
+      "prior_prediction": 5506,
+      "group": "floor",
+      "main_ms": 67.37125,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 80,
+      "file": "WB011-80",
+      "scale": 7187,
+      "prior_prediction": 4491,
+      "group": "retry_candidate",
+      "main_ms": 126.67452083333333,
+      "possible_first_report_from_4259": [
+        6943296,
+        7104767
+      ]
+    },
+    {
+      "owner": 81,
+      "file": "WB011-81",
+      "scale": 4259,
+      "prior_prediction": 7580,
+      "group": "floor",
+      "main_ms": 68.97602083333334,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 82,
+      "file": "WB011-82",
+      "scale": 4259,
+      "prior_prediction": 4259,
+      "group": "prior_compatible",
+      "main_ms": 67.07647916666667,
+      "possible_first_report_from_4259": null
+    },
+    {
+      "owner": 83,
+      "file": "WB011-83",
+      "scale": 8750,
+      "prior_prediction": 4741,
+      "group": "retry_candidate",
+      "main_ms": 119.99954166666667,
+      "possible_first_report_from_4259": [
+        7750656,
+        7912127
+      ]
+    },
+    {
+      "owner": 84,
+      "file": "WB011-84",
+      "scale": 4259,
+      "prior_prediction": 9741,
+      "group": "floor",
+      "main_ms": 57.5279375,
+      "possible_first_report_from_4259": null
+    }
+  ]
+}

@@ -1,2 +1,40 @@
 # Z30BOOST
-Nikon Z30 / EXPEED 6 Firmware Extensions
+
+Nikon Z30 / EXPEED 6 Firmware Extensions · C 1.20 · Experimental research
+
+**一次快门，五次曝光。** C30 v10.2 在一台 Z30 上以约 30 fps 采集五帧 RAW12，停拍后自动保存五张带全尺寸预览的无压缩 NEF。这里提供研究源码、脱敏测量数据和离线验证工具。
+
+| v10.2 实测 · 4593 | 结果 |
+| --- | --- |
+| 采集 | A 到 E 共 133.334 ms，四个间隔对应 29.99991 fps |
+| 光学变化 | 屏幕码 6076 → 6078 → 6080 → 6082 → 6084 |
+| 文件 | 5600 × 3728 RGGB，默认裁切与主预览均为 5568 × 3712 |
+| 像素核对 | TIFF 解包与 LibRaw 共 104,384,000 个采样零差异；A 另与原厂同帧逐像素一致 |
+| 保存 | 五张共 193,702,144 B；A、E 文件修改时间相差约 82 秒 |
+
+**30 fps 只描述五帧的采集节拍。** 当前每次开机限一组。逐帧 AF-C、独立测光、连续多组、原厂级显影和机身回放兼容性仍待验证。实验代码可能导致死机或丢片；仓库不提供可安装补丁、固件或原片。
+
+## 两条研究线
+
+| 问题 | 研究结果 | 从这里读起 |
+| --- | --- | --- |
+| NEF 为何模糊又过曝？ | v10 的 768 × 512 预览掩盖了全尺寸 RAW。v10.1 修正预览后，原厂 A 同样过曝；v10.2 保持曝光行数和细调量，实测这组五帧均未触顶。 | [预览诊断](docs/preview.md) · [快门修正与 RAW 错误](docs/exposure.md) |
+| 能否利用原厂硬件扩展连拍？ | 四组首帧的无损条带重建逐字节匹配；两路 JPEG 服务可在模拟器中分别保持待完成作业。实机并行度、最坏输出尺寸和缓冲归还时限决定能否接入。 | [Bayer 压缩](docs/bayer.md) · [RAW Transfer、MIPU、IIP 与 JPEG](docs/pipeline.md) |
+
+两条线目前只在分析层交汇。**v10.2 仍写无压缩 RAW，B–E 预览由软件生成**；硬件压缩和双路 JPEG 尚未接入。
+
+## 先复核数据
+
+使用 Python 3.10+，在仓库根目录运行。只用标准库，无需相机、固件或照片。
+
+```sh
+python tools/check_evidence.py
+```
+
+脚本复算节拍、快门行数、条带节省率、JPEG 排队和带宽，并检查失败样本。它核对已发布的测量记录；重新解码像素需要自备输入。
+
+- [开发与复现](docs/development.md) · [采集状态、文件格式和错误码](docs/architecture.md)
+- [数据字典](data/README.md) · [C30 源码](c30/) · [EXPEED 6 回放](expeed6/)
+- [版本记录](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md) · [风险报告](SECURITY.md)
+
+独立研究项目，与 Nikon 和 Wonder Lantern 官方无隶属关系。原创部分采用 [MIT](LICENSE)；外部框架、菜单等组件另有条款，见[第三方声明](THIRD_PARTY_NOTICES.md)。

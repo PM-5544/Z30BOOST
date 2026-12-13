@@ -1,0 +1,178 @@
+{
+  "rawpy": "0.28.0",
+  "libraw": [
+    0,
+    22,
+    2
+  ],
+  "raw_bytes": 31315200,
+  "frames": [
+    {
+      "raw": "F5A001.RAW",
+      "bits": 201082810,
+      "bytes_ceil": 25135352,
+      "bpp": 9.631878927805028,
+      "source": "measured+offline",
+      "nef": "DSC_4580.NEF",
+      "strip_offset": 2854912,
+      "strip_bytes": 25135352,
+      "unequal_samples": 0,
+      "match": true,
+      "pad_bits": 6
+    },
+    {
+      "raw": "F5B001.RAW",
+      "bits": 196542920,
+      "bytes_ceil": 24567865,
+      "bpp": 9.414417918454935,
+      "source": "offline"
+    },
+    {
+      "raw": "F5C001.RAW",
+      "bits": 196743413,
+      "bytes_ceil": 24592927,
+      "bpp": 9.424021545447578,
+      "source": "offline"
+    },
+    {
+      "raw": "F5D001.RAW",
+      "bits": 188130286,
+      "bytes_ceil": 23516286,
+      "bpp": 9.01145223405886,
+      "source": "offline"
+    },
+    {
+      "raw": "F5E001.RAW",
+      "bits": 196420868,
+      "bytes_ceil": 24552609,
+      "bpp": 9.408571620171674,
+      "source": "offline"
+    },
+    {
+      "raw": "F5A002.RAW",
+      "bits": 178011199,
+      "bytes_ceil": 22251400,
+      "bpp": 8.526747346336604,
+      "source": "measured+offline",
+      "nef": "DSC_4581.NEF",
+      "strip_offset": 4110848,
+      "strip_bytes": 22251400,
+      "unequal_samples": 0,
+      "match": true,
+      "pad_bits": 1
+    },
+    {
+      "raw": "F5B002.RAW",
+      "bits": 178936406,
+      "bytes_ceil": 22367051,
+      "bpp": 8.571064818362968,
+      "source": "offline"
+    },
+    {
+      "raw": "F5C002.RAW",
+      "bits": 179467126,
+      "bytes_ceil": 22433391,
+      "bpp": 8.596486338902514,
+      "source": "offline"
+    },
+    {
+      "raw": "F5D002.RAW",
+      "bits": 179153775,
+      "bytes_ceil": 22394222,
+      "bpp": 8.581476806790313,
+      "source": "offline"
+    },
+    {
+      "raw": "F5E002.RAW",
+      "bits": 177225004,
+      "bytes_ceil": 22153126,
+      "bpp": 8.489088557633353,
+      "source": "offline"
+    },
+    {
+      "raw": "F5A003.RAW",
+      "bits": 175568441,
+      "bytes_ceil": 21946056,
+      "bpp": 8.409739088366033,
+      "source": "measured+offline",
+      "nef": "DSC_4582.NEF",
+      "strip_offset": 2318848,
+      "strip_bytes": 21946056,
+      "unequal_samples": 0,
+      "match": true,
+      "pad_bits": 7
+    },
+    {
+      "raw": "F5B003.RAW",
+      "bits": 177068097,
+      "bytes_ceil": 22133513,
+      "bpp": 8.48157270271306,
+      "source": "offline"
+    },
+    {
+      "raw": "F5C003.RAW",
+      "bits": 179178196,
+      "bytes_ceil": 22397275,
+      "bpp": 8.582646574187615,
+      "source": "offline"
+    },
+    {
+      "raw": "F5D003.RAW",
+      "bits": 180667822,
+      "bytes_ceil": 22583478,
+      "bpp": 8.65399975091968,
+      "source": "offline"
+    },
+    {
+      "raw": "F5E003.RAW",
+      "bits": 178248248,
+      "bytes_ceil": 22281031,
+      "bpp": 8.53810200797057,
+      "source": "offline"
+    },
+    {
+      "raw": "F5A004.RAW",
+      "bits": 152143844,
+      "bytes_ceil": 19017981,
+      "bpp": 7.287699455855304,
+      "source": "measured+offline",
+      "nef": "DSC_4584.NEF",
+      "strip_offset": 2120704,
+      "strip_bytes": 19017981,
+      "unequal_samples": 0,
+      "match": true,
+      "pad_bits": 4
+    },
+    {
+      "raw": "F5B004.RAW",
+      "bits": 153307290,
+      "bytes_ceil": 19163412,
+      "bpp": 7.343428590588596,
+      "source": "offline"
+    },
+    {
+      "raw": "F5C004.RAW",
+      "bits": 153962604,
+      "bytes_ceil": 19245326,
+      "bpp": 7.374818171367259,
+      "source": "offline"
+    },
+    {
+      "raw": "F5D004.RAW",
+      "bits": 152336432,
+      "bytes_ceil": 19042054,
+      "bpp": 7.296924432863274,
+      "source": "offline"
+    },
+    {
+      "raw": "F5E004.RAW",
+      "bits": 152327763,
+      "bytes_ceil": 19040971,
+      "bpp": 7.296509187231759,
+      "source": "offline"
+    }
+  ],
+  "max_bits_per_sample": 19,
+  "loose_ceiling_bytes": 49582400,
+  "synthetic_stripes_bits": 396554860
+}
