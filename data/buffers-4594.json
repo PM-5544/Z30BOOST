@@ -1,0 +1,603 @@
+{
+  "scope": "4594, Z30 C 1.20 v11.0; runtime addresses are observations only",
+  "build": "0x20261240",
+  "clock_hz": 48000000,
+  "leases": [
+    {
+      "index": 0,
+      "frame": "A",
+      "handle": "0xc2be4464",
+      "backing": "0xbb429e00",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 1,
+      "frame": "B",
+      "handle": "0xc2be41f4",
+      "backing": "0xb9645a00",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 2,
+      "frame": "C",
+      "handle": "0xc2be3f84",
+      "backing": "0xb7861600",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 3,
+      "frame": "D",
+      "handle": "0xc2be3d14",
+      "backing": "0xb5a7d200",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 4,
+      "frame": "E",
+      "handle": "0xc2be3aa4",
+      "backing": "0xb3c98e00",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 5,
+      "frame": "F",
+      "handle": "0xc2be3834",
+      "backing": "0xb1eb4a00",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 6,
+      "frame": "G",
+      "handle": "0xc2be35c4",
+      "backing": "0xb00d0600",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 7,
+      "frame": "H",
+      "handle": "0xc2be3354",
+      "backing": "0xae2ec200",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 8,
+      "frame": "I",
+      "handle": "0xc2be30e4",
+      "backing": "0xac507e00",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 9,
+      "frame": "J",
+      "handle": "0xc2be2e74",
+      "backing": "0xaa723a00",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 10,
+      "frame": "K",
+      "handle": "0xc2be2c04",
+      "backing": "0xa893f600",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 11,
+      "frame": "L",
+      "handle": "0xc2be2994",
+      "backing": "0xa6b5b200",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 12,
+      "frame": "M",
+      "handle": "0xc2be2724",
+      "backing": "0xa4d76e00",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 13,
+      "frame": "N",
+      "handle": "0xc2be24b4",
+      "backing": "0xa2f92a00",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 14,
+      "frame": "O",
+      "handle": "0xc2be2244",
+      "backing": "0xa11ae600",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 15,
+      "frame": "P",
+      "handle": "0xc2be1fd4",
+      "backing": "0x9f3ca200",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 16,
+      "frame": "Q",
+      "handle": "0xc2be1d64",
+      "backing": "0x9d5e5e00",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 17,
+      "frame": "R",
+      "handle": "0xc2be1af4",
+      "backing": "0x9b801a00",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 18,
+      "frame": "S",
+      "handle": "0xc2be1884",
+      "backing": "0x99a1d600",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 19,
+      "frame": "T",
+      "handle": "0xc2be1614",
+      "backing": "0x97c39200",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    },
+    {
+      "index": 20,
+      "frame": "A_copy",
+      "handle": "0xc2be13a4",
+      "backing": "0x95e54e00",
+      "extent": 31315200,
+      "allocation_bytes": 31343616,
+      "width": 5600,
+      "height": 3728,
+      "stride": 8400
+    }
+  ],
+  "queue": [
+    {
+      "index": 1,
+      "frame": "B",
+      "handle": "0xc2be41f4",
+      "backing": "0xb9645a00",
+      "begin_tick": 713165539,
+      "end_tick": 713169772,
+      "duration_ms": 0.0881875,
+      "cpu_store_operands": [
+        "0xb9645a00",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "return_code": 1,
+      "hardware_latch_confirmed": false
+    },
+    {
+      "index": 2,
+      "frame": "C",
+      "handle": "0xc2be3f84",
+      "backing": "0xb7861600",
+      "begin_tick": 714801722,
+      "end_tick": 714806392,
+      "duration_ms": 0.09729166666666667,
+      "cpu_store_operands": [
+        "0xb7861600",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "return_code": 1,
+      "hardware_latch_confirmed": false
+    },
+    {
+      "index": 3,
+      "frame": "D",
+      "handle": "0xc2be3d14",
+      "backing": "0xb5a7d200",
+      "begin_tick": 716435397,
+      "end_tick": 716439277,
+      "duration_ms": 0.08083333333333333,
+      "cpu_store_operands": [
+        "0xb5a7d200",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "return_code": 1,
+      "hardware_latch_confirmed": false
+    },
+    {
+      "index": 4,
+      "frame": "E",
+      "handle": "0xc2be3aa4",
+      "backing": "0xb3c98e00",
+      "begin_tick": 717973777,
+      "end_tick": 717977622,
+      "duration_ms": 0.08010416666666667,
+      "cpu_store_operands": [
+        "0xb3c98e00",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "return_code": 1,
+      "hardware_latch_confirmed": false
+    },
+    {
+      "index": 5,
+      "frame": "F",
+      "handle": "0xc2be3834",
+      "backing": "0xb1eb4a00",
+      "begin_tick": 719605381,
+      "end_tick": 719609024,
+      "duration_ms": 0.07589583333333333,
+      "cpu_store_operands": [
+        "0xb1eb4a00",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "return_code": 1,
+      "hardware_latch_confirmed": false
+    },
+    {
+      "index": 6,
+      "frame": "G",
+      "handle": "0xc2be35c4",
+      "backing": "0xb00d0600",
+      "begin_tick": 721238528,
+      "end_tick": 721242167,
+      "duration_ms": 0.0758125,
+      "cpu_store_operands": [
+        "0xb00d0600",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "return_code": 1,
+      "hardware_latch_confirmed": false
+    },
+    {
+      "index": 7,
+      "frame": "H",
+      "handle": "0xc2be3354",
+      "backing": "0xae2ec200",
+      "begin_tick": 722776033,
+      "end_tick": 722779592,
+      "duration_ms": 0.07414583333333333,
+      "cpu_store_operands": [
+        "0xae2ec200",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "return_code": 1,
+      "hardware_latch_confirmed": false
+    },
+    {
+      "index": 8,
+      "frame": "I",
+      "handle": "0xc2be30e4",
+      "backing": "0xac507e00",
+      "begin_tick": 724412544,
+      "end_tick": 724416768,
+      "duration_ms": 0.088,
+      "cpu_store_operands": [
+        "0xac507e00",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "return_code": 1,
+      "hardware_latch_confirmed": false
+    },
+    {
+      "index": 9,
+      "frame": "J",
+      "handle": "0xc2be2e74",
+      "backing": "0xaa723a00",
+      "begin_tick": 726045459,
+      "end_tick": 726049167,
+      "duration_ms": 0.07725,
+      "cpu_store_operands": [
+        "0xaa723a00",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "return_code": 1,
+      "hardware_latch_confirmed": false
+    },
+    {
+      "index": 10,
+      "frame": "K",
+      "handle": "0xc2be2c04",
+      "backing": "0xa893f600",
+      "begin_tick": 727584124,
+      "end_tick": 727588115,
+      "duration_ms": 0.08314583333333334,
+      "cpu_store_operands": [
+        "0xa893f600",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "return_code": 1,
+      "hardware_latch_confirmed": false
+    },
+    {
+      "index": 11,
+      "frame": "L",
+      "handle": "0xc2be2994",
+      "backing": "0xa6b5b200",
+      "begin_tick": 729216041,
+      "end_tick": 729219656,
+      "duration_ms": 0.0753125,
+      "cpu_store_operands": [
+        "0xa6b5b200",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "return_code": 1,
+      "hardware_latch_confirmed": false
+    },
+    {
+      "index": 12,
+      "frame": "M",
+      "handle": "0xc2be2724",
+      "backing": "0xa4d76e00",
+      "begin_tick": 730849295,
+      "end_tick": 730852860,
+      "duration_ms": 0.07427083333333333,
+      "cpu_store_operands": [
+        "0xa4d76e00",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "return_code": 1,
+      "hardware_latch_confirmed": false
+    },
+    {
+      "index": 13,
+      "frame": "N",
+      "handle": "0xc2be24b4",
+      "backing": "0xa2f92a00",
+      "begin_tick": 732390423,
+      "end_tick": 732394653,
+      "duration_ms": 0.088125,
+      "cpu_store_operands": [
+        "0xa2f92a00",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "return_code": 1,
+      "hardware_latch_confirmed": false
+    },
+    {
+      "index": 14,
+      "frame": "O",
+      "handle": "0xc2be2244",
+      "backing": "0xa11ae600",
+      "begin_tick": 734025519,
+      "end_tick": 734029979,
+      "duration_ms": 0.09291666666666666,
+      "cpu_store_operands": [
+        "0xa11ae600",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "return_code": 1,
+      "hardware_latch_confirmed": false
+    },
+    {
+      "index": 15,
+      "frame": "P",
+      "handle": "0xc2be1fd4",
+      "backing": "0x9f3ca200",
+      "begin_tick": 735568485,
+      "end_tick": 735572978,
+      "duration_ms": 0.09360416666666667,
+      "cpu_store_operands": [
+        "0x9f3ca200",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "return_code": 1,
+      "hardware_latch_confirmed": false
+    },
+    {
+      "index": 16,
+      "frame": "Q",
+      "handle": "0xc2be1d64",
+      "backing": "0x9d5e5e00",
+      "begin_tick": 737203864,
+      "end_tick": 737208116,
+      "duration_ms": 0.08858333333333333,
+      "cpu_store_operands": [
+        "0x9d5e5e00",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "return_code": 1,
+      "hardware_latch_confirmed": false
+    },
+    {
+      "index": 17,
+      "frame": "R",
+      "handle": "0xc2be1af4",
+      "backing": "0x9b801a00",
+      "begin_tick": 738840695,
+      "end_tick": 738845265,
+      "duration_ms": 0.09520833333333334,
+      "cpu_store_operands": [
+        "0x9b801a00",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "return_code": 1,
+      "hardware_latch_confirmed": false
+    },
+    {
+      "index": 18,
+      "frame": "S",
+      "handle": "0xc2be1884",
+      "backing": "0x99a1d600",
+      "begin_tick": 740384279,
+      "end_tick": 740388850,
+      "duration_ms": 0.09522916666666667,
+      "cpu_store_operands": [
+        "0x99a1d600",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "return_code": 1,
+      "hardware_latch_confirmed": false
+    },
+    {
+      "index": 19,
+      "frame": "T",
+      "handle": "0xc2be1614",
+      "backing": "0x97c39200",
+      "begin_tick": 742017509,
+      "end_tick": 742021685,
+      "duration_ms": 0.087,
+      "cpu_store_operands": [
+        "0x97c39200",
+        "0x0",
+        "0x0",
+        "0x0"
+      ],
+      "return_code": 1,
+      "hardware_latch_confirmed": false
+    }
+  ],
+  "jpeg": {
+    "pool": 16,
+    "units_before": 80,
+    "handle": "0xc2bc1df4",
+    "record": "0xc2bbbc34",
+    "base": "0xe529b800",
+    "span": 3459072,
+    "y": "0xe529c800",
+    "dst": "0xe53f9800",
+    "raw": "0xb9645a00",
+    "result_words": [
+      0,
+      32768,
+      172960,
+      1,
+      32768,
+      172960
+    ]
+  },
+  "defer_ticks": [
+    714381407,
+    715978584,
+    717577745,
+    719177453,
+    720776984,
+    722376578,
+    723978580,
+    725577060,
+    727178084,
+    728777267,
+    730377340,
+    731978260,
+    733578465,
+    735181807,
+    736778316,
+    738379887,
+    739980556,
+    741580278,
+    743177523
+  ]
+}

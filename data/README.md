@@ -18,6 +18,19 @@
 
 `LibRaw_vs_LE_DMA_mismatch: null` 表示没有独立的同帧 DMA 副本。零差异只适用于实际执行的比较。`windows_v101_replay` 来自电脑重封装样本，和 v10.2 的机内文件分列。
 
+## 缓冲区与编码工作区
+
+[buffers-4594.json](buffers-4594.json) 从 v11.0 的 C3T000 与 VRP000 提取，和 [c30-v11.json](c30-v11.json) 属于同一组。地址用十六进制字符串，长度为 B，计数器为 48 MHz。仅包含运行时结构和时标，无图像载荷。
+
+| 字段 | 关联方式 |
+| --- | --- |
+| `leases` | 事件 223，按 index 查 0–19 的 A–T 和 20 的 A_copy。handle 是对象，backing 指向像素 |
+| `queue` | 事件 225，index 为 1–19；begin_tick 到 end_tick 为 CPU 提交，cpu_store_operands 表示四个地址操作数，不证明锁存 |
+| `defer_ticks` | 事件 212，元素 0 为 A 的正常停止被延后，关联 queue 中的 B；最后一个是 S → T |
+| `jpeg` | 终态报告第 14–21、344–349 字（从零计），对应池余量、工作区、输入、输出与结果，见[编码字段表](../docs/encoding.md) |
+
+[导出和复算](../docs/buffers.md)使用 Python 标准库。不要把本组地址写成分配常量。
+
 ## 二十帧数据字典
 
 - `tick / notify / end`：TG87 边界、通知和期末候选的 48 MHz 计数。原始数字来自固化日志；`display_ms` 和 `display_frame` 来自[时标图](../docs/images/optical-20.jpg)。`green_DN` 是另一处 16 格的三行绿色 CFA 读数，已减黑电平。每行以 80、120、160、200、240 分别判位，暗为 1，最高位在左。

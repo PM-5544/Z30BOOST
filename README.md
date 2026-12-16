@@ -4,7 +4,7 @@ Nikon Z30 / EXPEED 6 Firmware Extensions · C 1.20 · Experimental research
 
 **一次快门，20 张全尺寸 RAW。** C30 v11.0 在一台 Nikon Z30 上，以 **29.99981 fps** 采集 20 帧 RAW12。停拍后，机身自动生成并回读 20 张无压缩 NEF。首尾相距 **633.337 毫秒**，整组导出约 **6 分 35 秒**。
 
-**[如何开发 C30：从五帧试验到二十帧实拍](docs/c30-v11.md)** · **[395 秒花在哪：逐帧计时与缩略图](docs/c30-timing.md)** · [源码](c30/v11/) · [离线复现](docs/development.md)
+**[开发者手册](docs/README.md)** · [电子快门如何跑到 30 fps](docs/electronic-shutter.md) · [RAW 缓冲池与缓存](docs/buffers.md) · [硬件编码接口](docs/encoding.md) · [源码](c30/v11/)
 
 [![4594 组 A 至 T 的实拍时标，20 张的屏幕 FRAME 编号每次增加 2](docs/images/optical-20.jpg)](docs/images/optical-20.jpg)
 
@@ -21,6 +21,12 @@ Nikon Z30 / EXPEED 6 Firmware Extensions · C 1.20 · Experimental research
 | 硬编 | 保存后，B 的 5568 × 128 单条 JPEG 在机身上成功，同步服务窗口 1.969 ms |
 
 **30 fps 只描述短连拍的采集节拍。** 当前每次开机限一组。v11.1 将后 19 张主预览拆成 551 次串行硬编，已通过电脑回放，整组机身用时待测。逐帧 AF-C、独立测光、连续多组、原厂级显影和机身回放兼容性仍待验证。
+
+## 开发者可以直接用哪些数据？
+
+- [电子快门](docs/electronic-shutter.md)：跟着 A、B 两帧看 4898 行周期、178 行曝光、下一帧目标提交和正常停止的先后关系。
+- [内存与 DMA](docs/buffers.md)：查 RAW 句柄偏移、12 位字节序、池 0/8/9/16 和缓存维护。可将[实机分配记录](data/buffers-4594.json)导出为 CSV。
+- [编码](docs/encoding.md)：查 4:2:2 输入平面、JPEG 工作区、结果字与实际码长。另有 84 张原厂 JPEG、245 张 NEF 条带和 13 次图像处理等待的[数据索引](data/README.md)。
 
 ## 开发中解决了哪些问题？
 
@@ -51,9 +57,10 @@ Nikon Z30 / EXPEED 6 Firmware Extensions · C 1.20 · Experimental research
 ```sh
 python tools/check_evidence.py
 python tools/c30_timing.py
+python tools/buffer_map.py
 ```
 
-第一条复算节拍、光学码、曝光行数、文件大小、模型与故障记录；第二条输出 20 张逐阶段耗时（毫秒）。重新解码和测试缩略图需要自备同组文件。
+第一条复算节拍、光学码、曝光行数、文件大小、模型与故障记录；第二条输出 20 张逐阶段耗时（毫秒）；第三条核对 21 个 RAW 槽位、19 次提交和单条 JPEG 工作区。重新解码和测试缩略图需要自备同组文件。
 
 - [开发与复现](docs/development.md) · [采集状态、文件格式和错误码](docs/architecture.md)
 - [数据字典](data/README.md) · [C30 源码](c30/) · [EXPEED 6 回放](expeed6/)

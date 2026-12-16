@@ -1,5 +1,7 @@
 # 从过曝到 178 行：C30 v10.2 的快门修正
 
+[开发者手册](README.md) · [电子快门的周期与续拍实现](electronic-shutter.md)
+
 **4593 这组的严重过曝消失，五张扩展 NEF 可完整解码。** 结论限于已测场景。先看[实机与故障记录](../data/c30.json)、[快门扫描](../data/exposure.json)和[故障用例](../data/faults.json)。
 
 ## 4588 和 4589 的差异已经进入 RAW
