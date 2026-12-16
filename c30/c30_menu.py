@@ -33,3 +33,30 @@ def bridge(plan,f,base,entries,action,slot):
     table=plan.alloc(struct.pack('<II',*ptrs))
     here=plan.address
     return plan.alloc(assemble(f'''push {{r4,lr}};{c("r3",table)}{invoke(action)}pop {{r4,pc}};''',here,64))
+
+def twenty(version):
+    """Keep status numbers in sync with the twenty-frame worker."""
+    from types import SimpleNamespace
+    stripes = version == 'v11.1'
+    row = '20 NEF: HW previews' if stripes else '20 NEF + HW test'
+    extra = (('Codec stopped', '硬编停止 请重启', '硬編停止 請重啟'),
+             ('HW: 20 saved', '20张完成 请重启', '20張完成 請重啟'),
+             ('20 saved: software', '20张完成 软件预览', '20張完成 軟體預覽')) if stripes else (
+             ('HW test', '硬编测试中', '硬編測試中'),
+             ('Done: check JPEG', '已完成 请检查JPG', '已完成 請檢查JPG'),
+             ('HW incomplete', '20张完成 硬编未过', '20張完成 硬編未過'))
+    status = (STATUS[:25] + tuple('Saved '+chr(65+i) for i in range(19))
+              + ('20 saved: restart',) + STATUS[30:36]
+              + tuple(f'Saving {i}/20' for i in range(1,21))
+              + tuple(t[0] for t in extra) + ('Log error','Trace loss','Pool low'))
+    labels = dict(I18N)
+    labels.update({key:(cn,tw) for key,cn,tw in extra})
+    labels.update({
+        NAME: (f'C30 连拍 {version}', f'C30 連拍 {version}'),
+        row: ('开启：20张 硬件预览','開啟：20張 硬體預覽') if stripes else ('开启：20张+硬编测试','開啟：20張+硬編測試'),
+        '20 saved: restart': ('20张已保存 请等待','20張已儲存 請等待'),
+        'Log error': ('日志写入失败','日誌寫入失敗'),
+        'Trace loss': ('日志不完整','日誌不完整'),
+        **{f'Saving {i}/20':(f'正在保存 {i}/20',f'正在儲存 {i}/20') for i in range(1,21)}
+    })
+    return SimpleNamespace(NAME=NAME, ROWS=(row,'Off'), STATUS=status, I18N=labels, bridge=bridge)

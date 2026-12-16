@@ -3,6 +3,7 @@ import json
 from math import isclose
 from pathlib import Path
 from statistics import mean, median
+from c30_timing import split, elapsed
 
 ROOT = Path(__file__).resolve().parents[1]
 PIXELS = 5600 * 3728
@@ -11,6 +12,78 @@ RAW = PIXELS * 3 // 2
 
 def read(name):
     return json.loads((ROOT / "data" / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def twenty():
+    c = read("c30-v11")
+    frames, hz = c["frames"], c["clock_hz"]
+    assert c["build"]=="0x20261240" and c["lossless"] and not c["dropped"]
+    assert [c[k] for k in ("task","tg","g0")] == [565,506,244]
+    assert hz==48_000_000 and c["lease_count"]==21 and c["deferred_stops"]==19
+    assert "".join(f["frame"] for f in frames)=="ABCDEFGHIJKLMNOPQRST"
+    ticks = [f["tick"] for f in frames]
+    assert all(abs(b-a-1600013)<=480 for a,b in zip(ticks,ticks[1:]))
+    assert c["source_A_equal"] and c["raw_checked"]==20*PIXELS and c["rows_checked"]==20*3728
+    assert c["bytes"]==sum(f["bytes"] for f in frames)==792750592
+    for i,(f,stop) in enumerate(zip(frames,ticks[1:]+[c["stop_tick"]])):
+        assert f["tick"]<f["notify"]<f["end"]<=stop
+        assert f["bytes"]==f["prefix_bytes"]+RAW and f["prefix_bytes"]%512==0
+        assert not f["flagged_rows"] and not f["clipped"] and 1085<=f["peak"]<=1275
+        assert len(f["green_DN"])==3 and all(len(row)==16 for row in f["green_DN"])
+        codes = {int("".join("1" if x<th else "0" for x in row),2)
+                 for row in f["green_DN"] for th in (80,120,160,200,240)}
+        assert codes=={f["code"]} and f["code"]==f["display_frame"]+1==7021+2*i
+        assert abs(f["display_ms"]-frames[0]["display_ms"]-(ticks[i]-ticks[0])/48000)<2
+    e = c["events"]
+    assert e["group0_cpu_start_request"]<e["still_exposure_plan"]<e["shutter_packet_pre_send"]<ticks[0]
+    assert c["stop_tick"]<c["ack"]<e["raw_snapshot"]-c["copy_ticks"]<e["raw_snapshot"]
+    assert e["raw_snapshot"]<e["raw_pool_return"]<e["dcf_writer_return"]<frames[0]["start"]
+    p = c["exposure"]["plan"]
+    assert p["source_lines"]-2*p["source_b8"]==p["applied_lines"]-2*p["applied_b8"]==178
+    assert p["fine_bc"]==4140 and c["exposure"]["packet"]["request_b8"]==p["applied_b8"]==2360
+    rows = list(split(frames))
+    total = sum(map(sum,rows))
+    assert total==frames[-1]["start"]-frames[0]["start"]+elapsed(frames[-1]["start"],frames[-1]["low32"][-1])
+    assert total/hz==c["save_s"] and not c["checkpoint_failure_mask"]
+    probe = c["probe"]
+    assert probe["source_unchanged"] and probe["guard_bits"]==probe["service_rc"]==0
+    assert probe["bytes"]==172960 and probe["status"]==72 and probe["scale"]==32768
+    assert elapsed(*probe["low32"][3:5])==94494
+    host = read("preview-host")["frames"]
+    assert len(host)==19
+    for x,y in zip(host,frames[1:]):
+        assert x["frame"]==y["frame"] and x["offset"]==210264
+        assert all(x[k]>0 for k in ("thumb_ns","small_ns","medium_ns","main_ns","write_ns","sync_ns"))
+    print(f'4594: {19*hz/(ticks[-1]-ticks[0]):.5f} fps; export {total/hz:.6f} s; '
+          f'main preview {sum(x[2] for x in rows)/total:.2%}; '
+          f'host RGB thumbnail median {median(x["thumb_ns"] for x in host)/1e6:.4f} ms')
+
+    m = read("c30-v111")
+    v, cases, cost = m["validation"], m["cases"], m["cost"]
+    assert not m["physical_v111"] and not m["full_qemu_exfat"]
+    assert v["pixels"]==20*PIXELS and v["mismatch"]==0 and v["band"]["real_band_exact_on_substitution"]
+    assert v["old"]==c["bytes"] and v["total"]==sum(x["file_bytes"] for x in v["frames"])
+    assert len(v["frames"])==v["windows"]==20 and len(m["band_bytes"])==19
+    for i,(x,y) in enumerate(zip(v["frames"],frames)):
+        assert x["frame"]==y["frame"] and x["old_bytes"]==y["bytes"] and x["raw_mismatch"]==0
+        assert x["previous_main"]==y["preview_bytes"]
+        if i:
+            bands = m["band_bytes"][i-1]
+            assert len(bands)==29 and 600<=min(bands)<=max(bands)<2**20
+            # 29 independent headers and tails -> one header, DRI, 28 RST, EOI.
+            assert x["restarts"]==28 and x["main_bytes"]==sum(bands)-29*(589+2)+589+6+28*2+2
+        else:
+            assert x["main_bytes"]==x["previous_main"]
+    assert cases["ok"]==cases["collision"]==dict(status=72,done=20,submitted=551,joined=551,hw_rc=0)
+    for key in ("timeout","guard","source","bad_output","header","stale"):
+        result = cases[key]
+        assert [result[k] for k in ("done","submitted","joined","status")]==[1,3,2,71]
+    assert cases["no_pool"]["submitted"]==0 and cases["no_pool"]["done"]==20
+    assert cases["corrupt"]["done"]==19 and cases["lost"]["count"]==cases["missing"]["count"]==0
+    assert cost["all_29_YC_and_joined_JPEG_exact"] and isclose(1-cost["striped"]/cost["old"],cost["fraction_saved"])
+    assert v["old"]-v["total"]==v["saved"]
+    print(f'v11.1 model: {v["saved"]/v["old"]:.2%} fewer bytes; '
+          f'B main instruction estimate down {cost["fraction_saved"]:.2%}')
 
 
 def capture():
@@ -118,5 +191,6 @@ if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run without -O; checks require assertions.")
     capture()
+    twenty()
     bayer()
     pipeline()

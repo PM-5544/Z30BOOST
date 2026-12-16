@@ -52,6 +52,26 @@ IRQ_CONT_OFF = 37136
 TG_RING_OFF = 37156
 G0_RING_OFF = 61732
 TWOF_OFF = 86312
+EXP_OFFSET = 88484
+SERIES = None
+
+
+def configure_twenty(version):
+    global SERIES, CAP, STATE, TG_SEQ_OFF, G0_SEQ_OFF, G0_OVF_OFF, IRQ_CONT_OFF
+    global TG_RING_OFF, G0_RING_OFF, TWOF_OFF, EXP_OFFSET
+    SERIES = version
+    # Task records precede both IRQ rings; each extra record shifts both.
+    shift = (768 - CAP) * 72
+    CAP, STATE = 768, 110592
+    TG_SEQ_OFF += shift
+    G0_SEQ_OFF += shift
+    G0_OVF_OFF += shift
+    IRQ_CONT_OFF += shift
+    TG_RING_OFF += shift
+    G0_RING_OFF += shift
+    TWOF_OFF += shift
+    EXP_OFFSET = 107996
+
 
 SIZES = dict(bitrate_get=96, bitrate_labels=512, bitrate_open=256, bitrate_action=320, bitrate_restore=32)
 
@@ -441,7 +461,7 @@ def install(plan, get, record, alloc_cb, burst_cb, post_cb, dma_cb, stop_cb, act
     site=0x1013b60e;end=0x1013b622;old=plan.image.read(site,end-site);dest=plan.address
     lines=((72000000+30*490-1)//(30*490)+1)&~1
     assert lines==4898
-    checked_plan=(c('r3',88484)+'ldr r3,[r2,r3];cmp r3,#0;beq period_original;' if EXPOSURE_FIX else '')
+    checked_plan=(c('r3',EXP_OFFSET)+'ldr r3,[r2,r3];cmp r3,#0;beq period_original;' if EXPOSURE_FIX else '')
     asm=f'''cmp r1,#4;add r0,r3;beq period_selected;
         cmp r1,#5;bne period_a0;
         period_selected:ldrb.w r1,[r5,#0x3c];
@@ -531,6 +551,7 @@ def page_feature(blob, entries, plan, f, resources, allocation_size):
     active_slot = plan.alloc(bytes(4))
     if C30_AUTO:
         import c30_menu
+        if SERIES: c30_menu=c30_menu.twenty(SERIES)
         action=c30_menu.bridge(plan,f,base,entries,action,active_slot)
     init = plan.address
     plan.alloc(assemble(f'''mov r3,r0;movs r0,#0;cbz r3,bad;
@@ -615,7 +636,7 @@ def finish(plan, f, page, ids):
         type5_fps=30000, twof_offset=TWOF_OFF, raw_extent=31315200,
         native_nef=NATIVE_NEF,nef_extension_offset=NEF_OFF if NATIVE_NEF else None,
         nef_callbacks={k:hex(v|1) for k,v in page['nef_callbacks'].items()} if NATIVE_NEF else {},
-        iteration='10.2-exposure' if EXPOSURE_FIX else '10.1-c30' if C30_AUTO else '9.2-nef-aux3' if NATIVE_NEF else '10-plain' if PLAIN_NEF else '8.1', frame_count=FRAMES, raw_prefix='F5' if FRAMES==5 else 'F2',
+        iteration=(SERIES or '10.2-exposure') if EXPOSURE_FIX else '10.1-c30' if C30_AUTO else '9.2-nef-aux3' if NATIVE_NEF else '10-plain' if PLAIN_NEF else '8.1', frame_count=FRAMES, raw_prefix='FT' if SERIES else 'F5' if FRAMES==5 else 'F2',
         fatal_latch='Original raw predicate 10121e56 -> actual STOP store at 10121e64; generic category is telemetry only',
         prepare_b=PREPARE_B, b_capture_attempt_enabled=True,
         physical_exposure_validation_required=True,
@@ -629,16 +650,16 @@ def finish(plan, f, page, ids):
         arm_changes_sensor=False, capture_activation='qualified OEM full-size RAW allocation',
         tg_telemetry='RAM operands only; no added peripheral reads', dma_telemetry='native CPU store-boundary operands, latch unproven',
         success_state_reachable=False, b_release='native RAW-pool return required; native metadata caches retained by OEM' if NATIVE_NEF else 'quarantine until power cycle',
-        burst_ledger=dict(offset=576,stride=72,capacity=5,queued_offset=936,notified_offset=940,
-            failed_index_offset=948,target_offset=952,end_mask_offset=956),
+        burst_ledger=dict(offset=576,stride=72,capacity=FRAMES,queued_offset=576+72*FRAMES,notified_offset=580+72*FRAMES,
+            failed_index_offset=588+72*FRAMES,target_offset=592+72*FRAMES,end_mask_offset=596+72*FRAMES),
         full_payload_bytes=FRAMES*31315200,private_lease_count=FRAMES+1,
         unsubmitted_release='before returning from allocation failure or while idle before freezing',
         c30_auto=C30_AUTO,exposure_rebase=EXPOSURE_FIX,
-        export_mode='automatic C3T + 5 uncompressed NEF after snapshot and stock writer' if C30_AUTO else 'native NEF + C3T/N5J only' if NATIVE_NEF else 'uncompressed NEF + C3T, one per tap' if PLAIN_NEF else 'bare RAW + C3T',
+        export_mode='20 NEF, serial JPEG_CODEC previews for B-T' if SERIES=='v11.1' else '20 NEF, post-save JPEG_CODEC probe' if SERIES else 'automatic C3T + 5 uncompressed NEF after snapshot and stock writer' if C30_AUTO else 'native NEF + C3T/N5J only' if NATIVE_NEF else 'uncompressed NEF + C3T, one per tap' if PLAIN_NEF else 'bare RAW + C3T',
         native_nef_ready_for_camera=False if NATIVE_NEF else None,
         native_nef_remaining='Original sensor-to-NEF encoder/preview/EXIF output and full-file decode not validated' if NATIVE_NEF else None,
         native_nef_recipe='native I/M deep clones; per-frame 10142116 kind3 before DCF; serialized 1036297a fresh plans -> 1021e6cc; verified capture checkpoint before B; one explicit menu submission per retired predecessor; no re-entry from free' if NATIVE_NEF else None,
-        submitted_release='Native B-E RAW returns + A_copy release; native cached I/M/J remain OEM-owned' if NATIVE_NEF else 'B onward and ready A_copy held until power cycle' if FRAMES==5 else 'B held; A_copy freed after export')
+        submitted_release='Native B-E RAW returns + A_copy release; native cached I/M/J remain OEM-owned' if NATIVE_NEF else 'B onward and ready A_copy held until power cycle' if FRAMES in (5,20) else 'B held; A_copy freed after export')
 
 
 def inputs():
@@ -661,6 +682,9 @@ def build(blob, entries):
         plan = Plan(source, card=True, tail_base=tail_base, resident=resident)
         from z30_extensions.features.menu import text as ui_text
         if C30_AUTO:from c30_menu import I18N
+        if SERIES:
+            from c30_menu import twenty
+            I18N=twenty(SERIES).I18N
         with patch.dict(ui_text.TRANSLATIONS,I18N if C30_AUTO else {}), patch.multiple(slot, PAGE_INDEX=PAGE_INDEX, ROWS=2 if C30_AUTO else 3, TITLE_SLOT=TITLE_SLOT, ROOT_SLOT=ROOT_SLOT,
                             LABEL_SLOT=LABEL_SLOT, MARK_SLOT=MARK_SLOT, CURRENT_SLOT=CURRENT_SLOT,
                             prepare=feature, finish=finish, create=True):
@@ -687,13 +711,17 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--prepare-b', action='store_true', default=True, help='Compatibility flag; DUAL always prepares B')
-    ap.add_argument('--frames',type=int,choices=[2,5],default=2)
+    ap.add_argument('--frames',type=int,choices=[2,5,20],default=2)
+    ap.add_argument('--series',choices=['v11.0','v11.1'])
     ap.set_defaults(native_nef=False)
     ap.add_argument('--plain-nef',action='store_true',help='v10 uncompressed TIFF RAW12 NEF, no native B-E job')
     ap.add_argument('--c30',action='store_true')
     ap.add_argument('--exposure-fix',action='store_true',help='v10.2 C30 stock still shutter plan')
     a = ap.parse_args()
-    if a.native_nef or a.frames != 5 or not (a.exposure_fix or a.c30):
+    if a.series:
+        if a.frames != 20 or not a.exposure_fix: ap.error('v11 requires 20 frames and the exposure fix')
+        configure_twenty(a.series)
+    elif a.native_nef or a.frames != 5 or not (a.exposure_fix or a.c30):
         ap.error('Only C30 v10.2 and its v10.1 offline control are supported.')
     EXPOSURE_FIX=a.exposure_fix
     C30_AUTO=a.c30 or EXPOSURE_FIX
@@ -701,22 +729,26 @@ def main():
         global MARK_SLOT
         MARK_SLOT,CURRENT_SLOT=page_slots('video',2)[-2:]
     PLAIN_NEF=a.plain_nef or C30_AUTO
-    if PLAIN_NEF and (a.frames!=5 or a.native_nef):ap.error('--plain-nef requires --frames 5 without --native-nef')
+    if PLAIN_NEF and (a.frames not in (5,20) or a.native_nef):ap.error('--plain-nef requires --frames 5 or 20 without --native-nef')
     PREPARE_B=a.prepare_b
     assert PREPARE_B,'DUAL pilot requires --prepare-b'
     FRAMES=a.frames
     NATIVE_NEF=a.native_nef
     assert not NATIVE_NEF or FRAMES==5
-    TAG='C30 v10.2' if EXPOSURE_FIX else 'C30 v10.1' if C30_AUTO else f'C3O5 v9.2 {FRAMES}F NEF lab' if NATIVE_NEF else 'C3O5 v10 5F NEF' if PLAIN_NEF else f'C3O5 v8.1 {FRAMES}F 30fps'
+    TAG='C30 '+SERIES if SERIES else 'C30 v10.2' if EXPOSURE_FIX else 'C30 v10.1' if C30_AUTO else f'C3O5 v9.2 {FRAMES}F NEF lab' if NATIVE_NEF else 'C3O5 v10 5F NEF' if PLAIN_NEF else f'C3O5 v8.1 {FRAMES}F 30fps'
     assert subprocess.check_output(['git', '-C', str(UP), 'rev-parse', 'HEAD'], text=True).strip() == PIN
     out = a.out.resolve()
-    if PLAIN_NEF and (HERE/('v10.2' if EXPOSURE_FIX else 'v10.1' if C30_AUTO else 'v10')).resolve() not in out.parents:
+    if SERIES:
+        if out != (HERE/'v11/output'/SERIES/'candidate').resolve():
+            raise ValueError('Use the matching v11 output directory')
+    elif PLAIN_NEF and (HERE/('v10.2' if EXPOSURE_FIX else 'v10.1' if C30_AUTO else 'v10')).resolve() not in out.parents:
         raise ValueError('Use a fresh v10 output directory')
     if NATIVE_NEF and out in ((HERE/'v9/candidate-5f-nef').resolve(),(HERE/'v9.1/candidate-5f-nef').resolve()):
         raise ValueError('Preserve the physical v9 artifact. Use build_nef_v92.ps1 instead.')
     out.mkdir(parents=True, exist_ok=True)
-    blob = (HERE / 'build/observer.code').read_bytes()
-    symbols={t[-1]:int(t[0],16) for row in (HERE/'build/symbols.txt').read_text().splitlines()
+    build_dir=(HERE/'v11' if SERIES else HERE)/'build'
+    blob = (build_dir/'observer.code').read_bytes()
+    symbols={t[-1]:int(t[0],16) for row in (build_dir/'symbols.txt').read_text().splitlines()
              if len(t:=row.split())==3}
     assert struct.unpack_from('<I',blob,symbols['observer_prepare_b'])[0]==int(PREPARE_B), 'Compile-time Stage / builder mismatch'
     assert struct.unpack_from('<I',blob,symbols['observer_capture_frames'])[0]==FRAMES,'Compile-time frame count / builder mismatch'
@@ -724,8 +756,10 @@ def main():
     assert ('observer_plain_nef' in symbols)==PLAIN_NEF, 'Wrong serializer build'
     assert ('observer_auto' in symbols)==C30_AUTO
     assert ('observer_exposure' in symbols)==EXPOSURE_FIX
-    STATE=struct.unpack_from('<I',blob,symbols['observer_state_bytes'])[0] if NATIVE_NEF else 88512
-    entries = {t[-1]: int(t[0], 16) for row in (HERE / 'build/symbols.txt').read_text().splitlines()
+    if SERIES:
+        assert struct.unpack_from('<I',blob,symbols['observer_state_bytes'])[0] <= STATE
+        assert ('C30 '+SERIES.replace('.', '')+' A;').encode() in blob, 'JPEG backend mismatch'
+    entries = {t[-1]: int(t[0], 16) for row in (build_dir/'symbols.txt').read_text().splitlines()
                if len(t := row.split()) == 3 and t[-1] in ('observer_action', 'observer_record', 'twof_on_alloc_a', 'twof_run_burst','twof_on_post_a','twof_dma_program_trace','twof_defer_normal_stop',*(NEF_ENTRIES if NATIVE_NEF else ()),*(('c30_worker','c30_entry') if C30_AUTO else ()))}
     assert len(entries) == 7+2*int(C30_AUTO)+len(NEF_ENTRIES)*int(NATIVE_NEF) and all(not x & 1 and x < len(blob) for x in entries.values())
     package, report = build(blob, entries)

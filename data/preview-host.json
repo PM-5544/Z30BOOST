@@ -1,0 +1,196 @@
+{
+  "scope": "Linux host only; v11.0 B-T, prefix byte match, isolated 57600 B temporary file",
+  "rounds": 1,
+  "frames": [
+    {
+      "frame": "B",
+      "offset": 210264,
+      "thumb_ns": 460400,
+      "small_ns": 13022500,
+      "medium_ns": 66035100,
+      "main_ns": 280942800,
+      "write_ns": 188400,
+      "sync_ns": 864800
+    },
+    {
+      "frame": "C",
+      "offset": 210264,
+      "thumb_ns": 421000,
+      "small_ns": 11316100,
+      "medium_ns": 68698500,
+      "main_ns": 281891400,
+      "write_ns": 96800,
+      "sync_ns": 4109600
+    },
+    {
+      "frame": "D",
+      "offset": 210264,
+      "thumb_ns": 467200,
+      "small_ns": 13012400,
+      "medium_ns": 65960900,
+      "main_ns": 279467000,
+      "write_ns": 93100,
+      "sync_ns": 4161600
+    },
+    {
+      "frame": "E",
+      "offset": 210264,
+      "thumb_ns": 461100,
+      "small_ns": 11318000,
+      "medium_ns": 66557000,
+      "main_ns": 279231200,
+      "write_ns": 124800,
+      "sync_ns": 320100
+    },
+    {
+      "frame": "F",
+      "offset": 210264,
+      "thumb_ns": 410700,
+      "small_ns": 11359900,
+      "medium_ns": 63417500,
+      "main_ns": 283096000,
+      "write_ns": 115800,
+      "sync_ns": 990900
+    },
+    {
+      "frame": "G",
+      "offset": 210264,
+      "thumb_ns": 421700,
+      "small_ns": 13825900,
+      "medium_ns": 67508600,
+      "main_ns": 282459500,
+      "write_ns": 102900,
+      "sync_ns": 3966600
+    },
+    {
+      "frame": "H",
+      "offset": 210264,
+      "thumb_ns": 421900,
+      "small_ns": 11277300,
+      "medium_ns": 65180800,
+      "main_ns": 277810000,
+      "write_ns": 95700,
+      "sync_ns": 4067000
+    },
+    {
+      "frame": "I",
+      "offset": 210264,
+      "thumb_ns": 425000,
+      "small_ns": 11785200,
+      "medium_ns": 65674600,
+      "main_ns": 279038600,
+      "write_ns": 122700,
+      "sync_ns": 638400
+    },
+    {
+      "frame": "J",
+      "offset": 210264,
+      "thumb_ns": 433500,
+      "small_ns": 11390800,
+      "medium_ns": 73171300,
+      "main_ns": 272847600,
+      "write_ns": 111100,
+      "sync_ns": 3963400
+    },
+    {
+      "frame": "K",
+      "offset": 210264,
+      "thumb_ns": 422500,
+      "small_ns": 11529500,
+      "medium_ns": 67988800,
+      "main_ns": 280112000,
+      "write_ns": 93500,
+      "sync_ns": 4057900
+    },
+    {
+      "frame": "L",
+      "offset": 210264,
+      "thumb_ns": 426100,
+      "small_ns": 11383500,
+      "medium_ns": 68062200,
+      "main_ns": 276306200,
+      "write_ns": 115900,
+      "sync_ns": 657400
+    },
+    {
+      "frame": "M",
+      "offset": 210264,
+      "thumb_ns": 414300,
+      "small_ns": 11729300,
+      "medium_ns": 66408100,
+      "main_ns": 275573600,
+      "write_ns": 142600,
+      "sync_ns": 4189900
+    },
+    {
+      "frame": "N",
+      "offset": 210264,
+      "thumb_ns": 424200,
+      "small_ns": 11707100,
+      "medium_ns": 70015600,
+      "main_ns": 273600900,
+      "write_ns": 125300,
+      "sync_ns": 4117200
+    },
+    {
+      "frame": "O",
+      "offset": 210264,
+      "thumb_ns": 460600,
+      "small_ns": 20336900,
+      "medium_ns": 66238800,
+      "main_ns": 277759100,
+      "write_ns": 102500,
+      "sync_ns": 271600
+    },
+    {
+      "frame": "P",
+      "offset": 210264,
+      "thumb_ns": 424900,
+      "small_ns": 11186400,
+      "medium_ns": 69152700,
+      "main_ns": 281666200,
+      "write_ns": 103200,
+      "sync_ns": 4014800
+    },
+    {
+      "frame": "Q",
+      "offset": 210264,
+      "thumb_ns": 433500,
+      "small_ns": 13534900,
+      "medium_ns": 68544800,
+      "main_ns": 280558700,
+      "write_ns": 126800,
+      "sync_ns": 289300
+    },
+    {
+      "frame": "R",
+      "offset": 210264,
+      "thumb_ns": 414300,
+      "small_ns": 11243700,
+      "medium_ns": 66022800,
+      "main_ns": 271410600,
+      "write_ns": 119400,
+      "sync_ns": 4241700
+    },
+    {
+      "frame": "S",
+      "offset": 210264,
+      "thumb_ns": 421000,
+      "small_ns": 11416600,
+      "medium_ns": 66886200,
+      "main_ns": 279711300,
+      "write_ns": 256900,
+      "sync_ns": 4236700
+    },
+    {
+      "frame": "T",
+      "offset": 210264,
+      "thumb_ns": 438800,
+      "small_ns": 12133800,
+      "medium_ns": 66473700,
+      "main_ns": 276444100,
+      "write_ns": 183600,
+      "sync_ns": 3922600
+    }
+  ]
+}

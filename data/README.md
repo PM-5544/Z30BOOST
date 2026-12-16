@@ -1,9 +1,12 @@
 # 证据索引
 
-记录来自不同会话。帧名 A–E 只在同一组内有效；WB011 和 WB020 的 owner 仅在各自会话内标识作业。时间默认 ms，长度为 B，MB 和 GB 按十进制。地址为研究中的固件虚拟地址。
+记录来自不同会话。帧名 A–E 或 A–T 只在同一组内有效；WB011 和 WB020 的 owner 仅在各自会话内标识作业。时间默认 ms，长度为 B，MB 和 GB 按十进制。地址为研究中的固件虚拟地址。
 
 | 文件 | 数据来源 | 能复核什么 |
 | --- | --- | --- |
+| [c30-v11.json](c30-v11.json) | 4594 组，v11.0 实机 | 20 帧计数器、光学读数、曝光、保存打点及单条硬编回执 |
+| [preview-host.json](preview-host.json) | 4594 的 B–T，电脑实测 | 缩略图、三档 JPEG、临时文件写入及同步，单位 ns，不能换算成相机时间 |
+| [c30-v111.json](c30-v111.json) | v11.1 离线模型 | 逐张大小、551 条长度、故障终态、单条替换及 B 主图加权指令数 |
 | [c30.json](c30.json) | v10 两组、v10.1 对照与失败组、v10.2 首组 | 48 MHz 原始 tick、预览尺寸、光学码、峰值与触顶数、A 对照和五张文件的统计。`error_replay` 是故障注入 |
 | [exposure.json](exposure.json) | Unicorn 快门回放 | `standard`、`fixed` 均为 [周期 A0, 快门 B8, 细调 BC]；每档保留一组相等性验证后的结果 |
 | [faults.json](faults.json) | v10.2 ARM 代码，模拟 RTOS 及文件接口 | 29 个保护用例的最终状态；`freed` 只计测试模型分配 |
@@ -14,5 +17,12 @@
 | [vpu-body.json](vpu-body.json) | WB020 · 13 代交接 | `wait` 是外层软件等待，`launches` 为等待窗内前端命令序号 |
 
 `LibRaw_vs_LE_DMA_mismatch: null` 表示没有独立的同帧 DMA 副本。零差异只适用于实际执行的比较。`windows_v101_replay` 来自电脑重封装样本，和 v10.2 的机内文件分列。
+
+## 二十帧数据字典
+
+- `tick / notify / end`：TG87 边界、通知和期末候选的 48 MHz 计数。原始数字来自固化日志；`display_ms` 和 `display_frame` 来自[时标图](../docs/images/optical-20.jpg)。`green_DN` 是另一处 16 格的三行绿色 CFA 读数，已减黑电平。每行以 80、120、160、200、240 分别判位，暗为 1，最高位在左。
+- `pool_units`：池 0 原厂 A 分配后、预留完成后、硬编前池 16 的余量。`start` 为各帧导出开始的 64 位计数。`low32` 依次为头部开始、主预览开始（A 为空）、头部完成、写数据完成、读数据完成。`pack_ticks` 为写与验两次重排累计时间。`probe.low32` 依次为输入准备开始与结束、缓存清理开始与结束、同步返回、后续缓存失效结束。见[明细表](../docs/c30-timing.md)。
+- `preview-host` 的 offset 是缩略图字节偏移。thumb、small、medium、main 对应 160、640、1620、5568 像素宽；write 和 sync 仅计隔离的 RGB 载荷。每张各计一次。
+- `band_bytes` 按 B–T 排列，每行 29 个独立 JPEG 长度，含各自的头和尾。`validation` 为电脑参考封装及解码；`cases` 记录模拟失败和成功分支；`cost` 只比较 B 主图部分 CPU 工作。
 
 [复算脚本](../tools/check_evidence.py)只读取本目录。原片、完整日志、固件、开发机目录和设备序列号不随仓库分发。

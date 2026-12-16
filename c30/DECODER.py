@@ -23,7 +23,7 @@ NAMES = {
     219:'static_frame_boundary_candidate',220:'native_group0_status_snapshot',
     222:'native_masked_irq_classification',
     223:'burst_buffer_lease',224:'burst_frame_progress',225:'burst_queue_programming',226:'burst_configuration',
-    227:'original_fatal_stop_store',228:'still_exposure_plan',229:'shutter_packet_pre_send',
+    227:'original_fatal_stop_store',228:'still_exposure_plan',229:'shutter_packet_pre_send',230:'pool_reserve_rejected',
 }
 TWOF_STAGES = {
     0: 'TWOF_IDLE', 1: 'TWOF_ARMED', 2: 'TWOF_ALLOCATED', 3: 'TWOF_CAPTURED',
@@ -77,7 +77,8 @@ def decode(data):
         raise ValueError('Truncated header')
     (magic, version, header, stride, count, cap, loader, fw, build, dropped, overflow, contention,
      overwrite, flags, hz, crc) = struct.unpack_from('<16I', data)
-    if version not in (5,7) or (magic, header, stride, cap, loader, fw, hz) != (0x354f3343, 64, 72, 512, 0x67f308e7, 0x120, 48000000):
+    is_v11 = build in (0x20261240, 0x20261241)
+    if version not in (5,7) or (magic, header, stride, cap, loader, fw, hz) != (0x354f3343, 64, 72, 768 if is_v11 else 512, 0x67f308e7, 0x120, 48000000):
         raise ValueError('Header identity or layout mismatch')
     if count > cap:
         raise ValueError('Task count exceeds capacity')
@@ -138,6 +139,9 @@ def decode(data):
                     del live[generation]
         elif generation:
             raise ValueError('Unqualified event carries RAW generation')
+        if kind == 33 and is_v11:
+            event['jpeg_request']=dict(width=v[2],height=v[3],Y=hex(v[5]),C=hex(v[6]),
+                destination=hex(v[7]),capacity=v[8],lane=v[9],quality=v[10])
         if kind == 37:
             if (v[0], v[1]) not in ((0x20069850, 0), (0x20069860, 1)):
                 raise ValueError('Unknown CPU address-table slot')
@@ -230,7 +234,7 @@ def decode(data):
                 expected_backings=[hex(v[6]),hex(v[7])],b_submitted=bool(v[8]),stage=TWOF_STAGES.get(v[9]),
                 source='OEM 100cb880 -> 1012035c actual peripheral reads',payload_semantics='unconfirmed')
         elif kind==223:
-            event['burst_lease']=dict(index=v[0],frame=chr(65+v[0]) if v[0]<5 else 'A_copy',
+            event['burst_lease']=dict(index=v[0],frame=chr(65+v[0]) if v[0]<(20 if is_v11 else 5) else 'A_copy',
                 action={1:'allocated',2:'native_free_returned',3:'held_until_power_cycle'}.get(v[1],str(v[1])),
                 handle=hex(v[2]),backing=hex(v[3]),extent=v[4],allocation_bytes=v[5],
                 width=v[6],height=v[7],stride=v[8],submitted=bool(v[9]&1),notified=bool(v[9]&2),target=v[10],stage=TWOF_STAGES.get(v[11]))
@@ -249,7 +253,10 @@ def decode(data):
             event['burst_configuration']=dict(target_frames=v[0],period_ticks=v[1],period_lines=v[2],
                 line_cycles=v[3],expected_raw_bytes=v[4],leases=v[5],reserved_bytes=v[6],
                 first_to_last_nominal_ticks=v[7],width=v[10],height=v[11],source='compiled target; not a physical capture verdict')
-            event['burst_configuration']['original_fatal_stop_witness_enabled']=bool(v[8]&1)
+            if is_v11:
+                event['burst_configuration'].update(pool0_after_A=v[8], pool0_after_all=v[9])
+            else:
+                event['burst_configuration']['original_fatal_stop_witness_enabled']=bool(v[8]&1)
         elif kind==222:
             event['native_irq']=dict(generic_flags=hex(v[0]),native_id=hex(v[1]),
                 descriptor=hex(v[2]),masked_ports=[hex(x) for x in v[3:11]],

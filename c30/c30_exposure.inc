@@ -2,7 +2,7 @@
  * 1013efc8 to calculate A0, B8 and BC as a unit. Keep its shutter duration
  * (A0-2*B8), residual correction BC and all gain inputs. Only move blanking.
  * On a rejected request keep the original still untouched. */
-_Static_assert(offsetof(struct state,exp_b8)==88484,"exposure ABI");
+_Static_assert(offsetof(struct state,exp_b8)==(CAPTURE_FRAMES==20 ? 107996 : 88484),"exposure ABI");
 static void adjust_still(struct state *s,uint32_t result) {
     if(!s->twof.armed||s->twof.stage!=TWOF_ALLOCATED||s->twof.b_submitted)return;
     const uint32_t q=PHOTO_REQUEST;

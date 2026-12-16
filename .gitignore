@@ -16,6 +16,7 @@ __pycache__/
 *.nef
 *.jpg
 *.JPG
+!/docs/images/optical-20.jpg
 *.png
 *.LOG
 *.log
@@ -30,6 +31,7 @@ __pycache__/
 **/build/
 **/body-*/
 /c30/v10*/
+/c30/v11/output/
 /expeed6/out/
 .DS_Store
 Thumbs.db

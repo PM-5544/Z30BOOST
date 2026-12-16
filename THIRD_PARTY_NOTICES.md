@@ -12,6 +12,7 @@
 
 ## 数据与工具
 
-- 原厂 EG、加载器及照片由研究者自行准备。源码包含机型专用地址和短指令匹配值，供版本校验与离线研究。数据目录提供测量统计，未附原厂二进制或图片。
+- 原厂 EG、加载器及照片由研究者自行准备。源码包含机型专用地址和短指令匹配值，供版本校验与离线研究。数据目录提供测量统计，不附固件或相机原片。
+- [二十帧时标图](docs/images/optical-20.jpg)为本次获准公开的实拍局部合图。其余原片、预览和完整日志不分发。[JPEG 头部常量](c30/v11/jpeg_header.h)来自本次硬件试验输出，只含表与几何等控制信息，不含图像扫描数据。
 - Bayer 预测关系参考 [LibRaw Nikon 解码实现](https://github.com/LibRaw/LibRaw/blob/master/src/decoders/decoders_dcraw.cpp)；条带重建使用本项目的 Python 实现。JPEG 采样解释参考 [libjpeg-turbo 文档](https://github.com/libjpeg-turbo/libjpeg-turbo/blob/main/doc/libjpeg.txt)。
 - [Python 依赖](requirements.txt)、GNU Arm Embedded 工具链及历史实验使用的 QEMU、ExifTool 均不随本仓库分发。

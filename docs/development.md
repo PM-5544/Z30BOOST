@@ -6,11 +6,32 @@
 
 ```sh
 python tools/check_evidence.py
+python tools/c30_timing.py
 ```
 
-Python 3.10+，不需要第三方包。预期得到 29.99991 fps、四组节省 21.85%–39.00%、历史中位节省 4.35%、双路 JPEG 理想值 30.25 fps。脚本会保留失败组的检查，拒绝 `python -O`。详见[数据字典](../data/README.md)。
+Python 3.10+，不需要第三方包。预期得到五帧 29.99991 fps、二十帧 29.99981 fps、实机导出 395.124664 s、四组节省 21.85%–39.00%、历史中位节省 4.35%、双路 JPEG 理想值 30.25 fps。脚本会保留失败组的检查，拒绝 `python -O`。详见[数据字典](../data/README.md)。
 
-## 2 · 自备 v10.2 实拍副本
+## 2 · 自备实拍副本
+
+### v11.0 实机与 v11.1 完整组
+
+在电脑上另存同一组的原厂 A、C3T、FTA 至 FTT 和 V 系列检查点。用 NumPy 和 rawpy 执行下列只读验证，示例为 v11.0：
+
+```sh
+python c30/review.py /samples/Z30 /samples/DCIM/100NZ_30/DSC_4594.NEF --group 000
+```
+
+[review.py](../c30/review.py) 按 C3T 中的构建号选择布局，用 DCF 回执核对 A。检查点用长度、CRC、组号、构建号、C3T 校验字段和 DCF 键关联。VAP、VCP、VDP、VEP、VFP 对应 1、5、10、15、20 张。VBP 为首次硬编提交前，v11.0 已保存 20 张，v11.1 仅保存 A。VRP 为终态；VXP 表示中断。v11.0 的完整组还需要 VYP、VJP 单条输入和结果。v11.1 检查 551 次提交与完成，或首次提交前整组回退软件。此入口只接受完整组；失败组先用 DECODER.py 检查日志。尚无 v11.1 的实机完整组。
+
+**在 Linux 或 WSL 单独复测缩略图**：需 Python 3.10+ 和 GCC，使用可信的 v11.0 归档副本。在仓库根目录执行：
+
+```sh
+python3 -B tools/preview_bench.py /samples/Z30 /samples/DCIM/100NZ_30/DSC_4594.NEF --group 000
+```
+
+程序在临时目录编译 [C 计时器](../tools/preview_bench.c)，用实际 B–T 底片反排输入并调用同一份头部生成代码。只有前缀逐字节匹配、独立临时文件写入同步及读回通过才输出 JSON，时间为 ns。临时目录需允许加载本地共享库；不要将 TMPDIR 指向相机或存储卡。参阅[各阶段计时定义](c30-timing.md)。
+
+### v10.2 五帧
 
 可只安装 NumPy、rawpy。下面的路径为示例；先将同一组的 C3T、五张 F5 和原厂 A 复制到仓库外。组号对应 C3T 与 F5 文件名中的三位数字。
 
@@ -49,7 +70,25 @@ python expeed6/pipeline/model.py
 
 ## 4 · C30 构建与回归
 
-需要 Git、Bash、GNU Arm Embedded GCC 与 binutils。本次使用 Windows Python + WSL 内的 arm-none-eabi-gcc 10.3.1；Linux 可直接使用 PATH 中的工具链。保持 `.sh` 为 LF。不要关闭 Python 断言。构建仅写入 `c30/build` 和 `c30/v10.x` 下的本地构建目录；同版本再次构建会更新输出。
+需要 Git、Bash、GNU Arm Embedded GCC 与 binutils。本次使用 Windows Python + WSL 内的 arm-none-eabi-gcc 10.3.1；Linux 可直接使用 PATH 中的工具链。保持 `.sh` 为 LF。不要关闭 Python 断言。使用上表的 `Z30_WL`、`Z30_EG` 和 `Z30_RESIDENT`。在同一工作副本中按顺序构建，同版本再次构建会更新输出。
+
+### v11 · 二十帧
+
+```sh
+python c30/build.py --version v11.0
+python c30/build.py --version v11.1
+```
+
+| 选项 | C3T 构建号 | 本次构建 | 预览路径 |
+| :-- | :-- | --: | :-- |
+| v11.0 | `0x20261240` | 55,520 B | 软件生成，保存完成后做一次硬编试验 |
+| v11.1 | `0x20261241` | 57,972 B | 后 19 张主预览逐条硬编，机身未测 |
+
+[构建入口](../c30/build.py)为两版选择相同的 20 帧布局和曝光检查，`C30_STRIPES` 区分后端。中间文件位于 `c30/v11/build/`，各版结果位于 `c30/v11/output/<版本>/candidate/`。本次两版构建与各自研究归档逐字节一致。公开脚本可复算[验证数据](../data/c30-v111.json)，不包含用于生成全部 ARM、QEMU 和设备故障记录的私有夹具。
+
+### v10 · 五帧
+
+本地输出位于 `c30/build/` 和 `c30/v10.x/`。以下回放脚本限定于五帧布局。
 
 ```sh
 python c30/build.py --control
@@ -66,4 +105,4 @@ python c30/replay_error.py
 
 ## 复核下一次实验
 
-固定构图、照明、焦距、光圈、快门和 ISO，先后比较普通静帧、C30 原厂 A 与扩展 A；另用光学码核对 A–E。记录构建号、DCF 关联、日志丢失、原始 tick、保存及回读终点。发现错误先保留已写文件与日志，停止继续提交。禁止用菜单成功提示替代文件核对。
+固定构图、照明、焦距、光圈、快门和 ISO，先后比较普通静帧、C30 原厂 A 与扩展 A；另用光学码核对 A–E 或 A–T。记录构建号、DCF 关联、日志丢失、原始 tick、保存及回读终点。发现错误先保留已写文件与日志，停止继续提交。禁止用菜单成功提示替代文件核对。

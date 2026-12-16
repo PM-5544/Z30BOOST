@@ -1,6 +1,6 @@
 # 一组五帧如何变成五张 NEF
 
-[项目首页](../README.md) · [复现](development.md) · [已知失败](exposure.md)
+[v11 二十帧方案](c30-v11.md) · [逐帧耗时](c30-timing.md) · [项目首页](../README.md) · [复现](development.md) · [已知失败](exposure.md)
 
 ## 从物理快门到文件回读
 
