@@ -9,11 +9,13 @@ python tools/check_evidence.py
 python tools/c30_timing.py
 ```
 
-Python 3.10+，不需要第三方包。预期得到五帧 29.99991 fps、二十帧 29.99981 fps、实机导出 395.124664 s、四组节省 21.85%–39.00%、历史中位节省 4.35%、双路 JPEG 理想值 30.25 fps。脚本会保留失败组的检查，拒绝 `python -O`。详见[数据字典](../data/README.md)。
+Python 3.10+，不需要第三方包。预期得到五帧 29.99991 fps、二十帧 29.99981 fps、实机导出 395.124664 s、四组节省 21.85%–39.00%、历史中位节省 4.35%、WB011 同速双路历史假设 30.25 fps。后续三组 JPEG Bench 实测为非对称服务，W6 四任务 3:1 两组合计 25.687 fps。脚本会保留失败组的检查，拒绝 `python -O`。详见[数据字典](../data/README.md)。
+
+可单独运行 <code>python tools/bench_evidence.py</code> 和 <code>python tools/yc_queue.py</code>。前者重建 H+、4820 及三个台架批次，后者按指定供图周期模拟两块与三块 Y/C 区别。自备照片生成输入、构建实验及故障注入见 [Bench 指南](../bench/README.md)。
 
 ## 2 · 自备实拍副本
 
-### v11.0 实机与 v11.1 完整组
+### C30 v11.0、v11.2 实机与 v11.1 完整组
 
 在电脑上另存同一组的原厂 A、C3T、FTA 至 FTT 和 V 系列检查点。用 NumPy 和 rawpy 执行下列只读验证，示例为 v11.0：
 
@@ -22,6 +24,15 @@ python c30/review.py /samples/Z30 /samples/DCIM/100NZ_30/DSC_4594.NEF --group 00
 ```
 
 [review.py](../c30/review.py) 按 C3T 中的构建号选择布局，用 DCF 回执核对 A。检查点用长度、CRC、组号、构建号、C3T 校验字段和 DCF 键关联。VAP、VCP、VDP、VEP、VFP 对应 1、5、10、15、20 张。VBP 为首次硬编提交前，v11.0 已保存 20 张，v11.1 仅保存 A。VRP 为终态；VXP 表示中断。v11.0 的完整组还需要 VYP、VJP 单条输入和结果。v11.1 检查 551 次提交与完成，或首次提交前整组回退软件。此入口只接受完整组；失败组先用 DECODER.py 检查日志。尚无 v11.1 的实机完整组。
+
+v11.2 使用相同的 VYP、VJP 单条检查，机内新增了四个 MIPU 任务事件和两个中断入口。对 4820 归档运行：
+
+~~~sh
+python c30/review.py /samples/Z30 /samples/DCIM/100NZ_30/DSC_4820.NEF --group 000
+python c30/mipu.py /samples/Z30/C3T000.BIN
+~~~
+
+若缺少阶段、日志有丢失或 ID 无法配对，先看 notes，不从缺失事件推断空闲。持续配置流见 [MIPU 指南](mipu.md)。
 
 **在 Linux 或 WSL 单独复测缩略图**：需 Python 3.10+ 和 GCC，使用可信的 v11.0 归档副本。在仓库根目录执行：
 
@@ -77,14 +88,16 @@ python expeed6/pipeline/model.py
 ```sh
 python c30/build.py --version v11.0
 python c30/build.py --version v11.1
+python c30/build.py --version v11.2
 ```
 
 | 选项 | C3T 构建号 | 本次构建 | 预览路径 |
 | :-- | :-- | --: | :-- |
 | v11.0 | `0x20261240` | 55,520 B | 软件生成，保存完成后做一次硬编试验 |
 | v11.1 | `0x20261241` | 57,972 B | 后 19 张主预览逐条硬编，机身未测 |
+| v11.2 | <code>0x20261252</code> | 56,792 B | 软件预览、单条试验、MIPU 跟踪 |
 
-[构建入口](../c30/build.py)为两版选择相同的 20 帧布局和曝光检查，`C30_STRIPES` 区分后端。中间文件位于 `c30/v11/build/`，各版结果位于 `c30/v11/output/<版本>/candidate/`。本次两版构建与各自研究归档逐字节一致。公开脚本可复算[验证数据](../data/c30-v111.json)，不包含用于生成全部 ARM、QEMU 和设备故障记录的私有夹具。
+[构建入口](../c30/build.py)为三个版本选择相同的 20 帧布局和曝光检查，`C30_STRIPES` 区分后端，`C30_MIPU` 仅在 v11.2 启用。中间文件位于 `c30/v11/build/`，各版结果位于 `c30/v11/output/<版本>/candidate/`。本次三个版本构建与各自研究归档逐字节一致。公开脚本可复算[验证数据](../data/c30-v111.json)，不包含用于生成全部 ARM、QEMU 和设备故障记录的私有夹具。
 
 ### v10 · 五帧
 

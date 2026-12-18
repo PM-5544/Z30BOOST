@@ -6,7 +6,9 @@ Indirect branches and table-driven targets still require separate review.
 from capstone import Cs,CS_ARCH_ARM,CS_MODE_THUMB,CS_GRP_JUMP,CS_GRP_CALL
 from capstone.arm_const import ARM_OP_IMM
 
-BOUNDS={228:(0x10114dc8,0x10114e4a),229:(0x101401f6,0x10140220),
+BOUNDS={49:(0x1011bc66,0x1011bc80),51:(0x100c93b6,0x100c9912),
+        52:(0x1011bb08,0x1011bc54),53:(0x1011bb08,0x1011bc54),
+        99:(0x1011b664,0x1011b69c),100:(0x1011b628,0x1011b664),228:(0x10114dc8,0x10114e4a),229:(0x101401f6,0x10140220),
         210:(0x100c18d4,0x100c18e8),211:(0x100c18e8,0x100c18fc),
         215:(0x100c19c0,0x100c1a36),216:(0x100c1a36,0x100c1ad8),
         212:(0x100b0b44,0x100b0c4e),221:(0x1013b5ec,0x1013b6bc),

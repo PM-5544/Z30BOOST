@@ -1,0 +1,520 @@
+{
+  "version": "1.2",
+  "clock_hz": 48000000,
+  "geometry": [
+    5568,
+    3712
+  ],
+  "pools": [
+    163,
+    3,
+    3,
+    80
+  ],
+  "read_ticks": [
+    63776836,
+    63227616
+  ],
+  "post_ticks": [
+    2585742635,
+    2975460803
+  ],
+  "jobs": [
+    {
+      "index": 0,
+      "lane": 0,
+      "sample": "A",
+      "begin": 1753524865,
+      "end": 1758499273,
+      "bytes": 6391514,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          4259,
+          9340346
+        ],
+        [
+          11945,
+          6391514
+        ]
+      ],
+      "history_from": null,
+      "crc_ticks": 102623778,
+      "write_ticks": 25174457,
+      "saved": 0
+    },
+    {
+      "index": 1,
+      "lane": 0,
+      "sample": "B",
+      "begin": 1758500044,
+      "end": 1763472447,
+      "bytes": 4391461,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          4259,
+          9571103
+        ],
+        [
+          12727,
+          4391461
+        ]
+      ],
+      "history_from": null,
+      "crc_ticks": 70589790,
+      "write_ticks": 17379967,
+      "saved": 1
+    },
+    {
+      "index": 2,
+      "lane": 1,
+      "sample": "B",
+      "begin": 1980063935,
+      "end": 1993584678,
+      "bytes": 4378169,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          4259,
+          9647665
+        ],
+        [
+          12727,
+          4378169
+        ]
+      ],
+      "history_from": null,
+      "crc_ticks": 70303146,
+      "write_ticks": 0,
+      "saved": null
+    },
+    {
+      "index": 3,
+      "lane": 1,
+      "sample": "A",
+      "begin": 1993585441,
+      "end": 2007111239,
+      "bytes": 6392483,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          4259,
+          9340117
+        ],
+        [
+          11945,
+          6392483
+        ]
+      ],
+      "history_from": null,
+      "crc_ticks": 102594395,
+      "write_ticks": 0,
+      "saved": null
+    },
+    {
+      "index": 4,
+      "lane": 0,
+      "sample": "A",
+      "begin": 2181015849,
+      "end": 2183506477,
+      "bytes": 5430696,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          16937,
+          5430696
+        ]
+      ],
+      "history_from": 0,
+      "crc_ticks": 87193106,
+      "write_ticks": 21153351,
+      "saved": 2
+    },
+    {
+      "index": 5,
+      "lane": 0,
+      "sample": "B",
+      "begin": 2183507551,
+      "end": 2185996387,
+      "bytes": 5502106,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          9445,
+          5502106
+        ]
+      ],
+      "history_from": 1,
+      "crc_ticks": 88328316,
+      "write_ticks": 21200840,
+      "saved": 3
+    },
+    {
+      "index": 6,
+      "lane": 0,
+      "sample": "B",
+      "begin": 2185997372,
+      "end": 2188495306,
+      "bytes": 5502106,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          9445,
+          5502106
+        ]
+      ],
+      "history_from": 1,
+      "crc_ticks": 88334951,
+      "write_ticks": 0,
+      "saved": null
+    },
+    {
+      "index": 7,
+      "lane": 0,
+      "sample": "A",
+      "begin": 2188496369,
+      "end": 2190988198,
+      "bytes": 5430696,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          16937,
+          5430696
+        ]
+      ],
+      "history_from": 0,
+      "crc_ticks": 87166023,
+      "write_ticks": 0,
+      "saved": null
+    },
+    {
+      "index": 8,
+      "lane": 0,
+      "sample": "A",
+      "begin": 2585743548,
+      "end": 2588234329,
+      "bytes": 5430696,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          16937,
+          5430696
+        ]
+      ],
+      "history_from": 0,
+      "crc_ticks": 87211071,
+      "write_ticks": 0,
+      "saved": null
+    },
+    {
+      "index": 9,
+      "lane": 0,
+      "sample": "B",
+      "begin": 2588235238,
+      "end": 2590724507,
+      "bytes": 5502106,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          9445,
+          5502106
+        ]
+      ],
+      "history_from": 1,
+      "crc_ticks": 88354934,
+      "write_ticks": 0,
+      "saved": null
+    },
+    {
+      "index": 10,
+      "lane": 0,
+      "sample": "A",
+      "begin": 2590725414,
+      "end": 2593213500,
+      "bytes": 5430696,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          16937,
+          5430696
+        ]
+      ],
+      "history_from": 0,
+      "crc_ticks": 89743921,
+      "write_ticks": 0,
+      "saved": null
+    },
+    {
+      "index": 11,
+      "lane": 1,
+      "sample": "B",
+      "begin": 2585746132,
+      "end": 2593064702,
+      "bytes": 5490757,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          9445,
+          5490757
+        ]
+      ],
+      "history_from": 2,
+      "crc_ticks": 93155619,
+      "write_ticks": 22301132,
+      "saved": 4
+    },
+    {
+      "index": 12,
+      "lane": 0,
+      "sample": "B",
+      "begin": 2975461784,
+      "end": 2977952251,
+      "bytes": 5502106,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          9445,
+          5502106
+        ]
+      ],
+      "history_from": 1,
+      "crc_ticks": 93352671,
+      "write_ticks": 0,
+      "saved": null
+    },
+    {
+      "index": 13,
+      "lane": 0,
+      "sample": "A",
+      "begin": 2977953161,
+      "end": 2980441805,
+      "bytes": 5430696,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          16937,
+          5430696
+        ]
+      ],
+      "history_from": 0,
+      "crc_ticks": 90787467,
+      "write_ticks": 0,
+      "saved": null
+    },
+    {
+      "index": 14,
+      "lane": 0,
+      "sample": "B",
+      "begin": 2980443240,
+      "end": 2982939174,
+      "bytes": 5502106,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          9445,
+          5502106
+        ]
+      ],
+      "history_from": 1,
+      "crc_ticks": 92213848,
+      "write_ticks": 0,
+      "saved": null
+    },
+    {
+      "index": 15,
+      "lane": 1,
+      "sample": "A",
+      "begin": 2975464532,
+      "end": 2982781713,
+      "bytes": 5431394,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          16937,
+          5431394
+        ]
+      ],
+      "history_from": 3,
+      "crc_ticks": 90881825,
+      "write_ticks": 21666699,
+      "saved": 5
+    },
+    {
+      "index": 16,
+      "lane": 0,
+      "sample": "A",
+      "begin": 3373214604,
+      "end": 3378192278,
+      "bytes": 5430897,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          9445,
+          7177969
+        ],
+        [
+          16602,
+          5430897
+        ]
+      ],
+      "history_from": 1,
+      "crc_ticks": 87174859,
+      "write_ticks": 21511031,
+      "saved": 6
+    },
+    {
+      "index": 17,
+      "lane": 0,
+      "sample": "B",
+      "begin": 3378193030,
+      "end": 3383165702,
+      "bytes": 5796477,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          16937,
+          3556191
+        ],
+        [
+          8865,
+          5796477
+        ]
+      ],
+      "history_from": 0,
+      "crc_ticks": 93044025,
+      "write_ticks": 23805603,
+      "saved": 7
+    }
+  ],
+  "initial_crc_ticks": [
+    668706076,
+    663683628
+  ],
+  "audit_ticks": [
+    663925470,
+    667180448
+  ],
+  "input_clean_ticks": [
+    26832,
+    26407
+  ],
+  "group_start": [
+    1753524419,
+    1980063487,
+    2181015418,
+    2585742635,
+    2975460803,
+    3373214165
+  ],
+  "elapsed_ticks": 4648364258,
+  "remaining": 12,
+  "quality": {
+    "W6J0.JPG": {
+      "sample": "A",
+      "scale": 11945,
+      "bytes": 6391514,
+      "psnr_y": 47.407,
+      "mae_y": 0.711,
+      "mae_c": [
+        0.2642,
+        0.2218
+      ]
+    },
+    "W6J1.JPG": {
+      "sample": "B",
+      "scale": 12727,
+      "bytes": 4391461,
+      "psnr_y": 42.882,
+      "mae_y": 1.3055,
+      "mae_c": [
+        1.3648,
+        1.3711
+      ]
+    },
+    "W6J2.JPG": {
+      "sample": "A",
+      "scale": 16937,
+      "bytes": 5430696,
+      "psnr_y": 52.445,
+      "mae_y": 0.3303,
+      "mae_c": [
+        0.2365,
+        0.1997
+      ]
+    },
+    "W6J3.JPG": {
+      "sample": "B",
+      "scale": 9445,
+      "bytes": 5502106,
+      "psnr_y": 43.954,
+      "mae_y": 1.1487,
+      "mae_c": [
+        1.2724,
+        1.2715
+      ]
+    },
+    "W6J4.JPG": {
+      "sample": "B",
+      "scale": 9445,
+      "bytes": 5490757,
+      "psnr_y": 43.937,
+      "mae_y": 1.1508,
+      "mae_c": [
+        1.2709,
+        1.2702
+      ]
+    },
+    "W6J5.JPG": {
+      "sample": "A",
+      "scale": 16937,
+      "bytes": 5431394,
+      "psnr_y": 52.439,
+      "mae_y": 0.3307,
+      "mae_c": [
+        0.2379,
+        0.2012
+      ]
+    },
+    "W6J6.JPG": {
+      "sample": "A",
+      "scale": 16602,
+      "bytes": 5430897,
+      "psnr_y": 51.924,
+      "mae_y": 0.3588,
+      "mae_c": [
+        0.2364,
+        0.1997
+      ]
+    },
+    "W6J7.JPG": {
+      "sample": "B",
+      "scale": 8865,
+      "bytes": 5796477,
+      "psnr_y": 44.15,
+      "mae_y": 1.1222,
+      "mae_c": [
+        1.245,
+        1.2411
+      ]
+    }
+  }
+}

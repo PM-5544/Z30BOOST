@@ -1,0 +1,160 @@
+{
+  "version": "1.0",
+  "clock_hz": 48000000,
+  "geometry": [
+    5568,
+    128
+  ],
+  "pools": [
+    163,
+    3,
+    3,
+    80
+  ],
+  "read_ticks": [
+    6158619,
+    6178865
+  ],
+  "post_ticks": [
+    820273927,
+    888552383
+  ],
+  "jobs": [
+    {
+      "index": 0,
+      "lane": 0,
+      "sample": "A",
+      "begin": 683585215,
+      "end": 683680040,
+      "bytes": 172960,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          32768,
+          172960
+        ]
+      ],
+      "copy_ticks": 0
+    },
+    {
+      "index": 1,
+      "lane": 1,
+      "sample": "B",
+      "begin": 719660272,
+      "end": 719902280,
+      "bytes": 129329,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          32768,
+          129329
+        ]
+      ],
+      "copy_ticks": 0
+    },
+    {
+      "index": 2,
+      "lane": 0,
+      "sample": "B",
+      "begin": 751974797,
+      "end": 752070128,
+      "bytes": 129622,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          32768,
+          129622
+        ]
+      ],
+      "copy_ticks": 1370615
+    },
+    {
+      "index": 3,
+      "lane": 1,
+      "sample": "A",
+      "begin": 786590596,
+      "end": 786832789,
+      "bytes": 172761,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          32768,
+          172761
+        ]
+      ],
+      "copy_ticks": 1368285
+    },
+    {
+      "index": 4,
+      "lane": 0,
+      "sample": "A",
+      "begin": 820274779,
+      "end": 820368681,
+      "bytes": 172960,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          32768,
+          172960
+        ]
+      ],
+      "copy_ticks": 1355533
+    },
+    {
+      "index": 5,
+      "lane": 1,
+      "sample": "B",
+      "begin": 820276954,
+      "end": 820526656,
+      "bytes": 129329,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          32768,
+          129329
+        ]
+      ],
+      "copy_ticks": 1377326
+    },
+    {
+      "index": 6,
+      "lane": 0,
+      "sample": "B",
+      "begin": 888553247,
+      "end": 888647958,
+      "bytes": 129622,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          32768,
+          129622
+        ]
+      ],
+      "copy_ticks": 2035251
+    },
+    {
+      "index": 7,
+      "lane": 1,
+      "sample": "A",
+      "begin": 888555844,
+      "end": 888805675,
+      "bytes": 172761,
+      "guard": 0,
+      "rc": 0,
+      "history": [
+        [
+          32768,
+          172761
+        ]
+      ],
+      "copy_ticks": 1414690
+    }
+  ]
+}

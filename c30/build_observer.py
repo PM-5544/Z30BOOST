@@ -102,6 +102,17 @@ def tap(get, rec, k, post_c=None, capture_slot=None):
         skip_{k}:ldr r3,[sp];mov sp,r4;msr apsr_nzcvqg,r3;ldmia sp!,{{r0-r12,lr}};'''
 
 
+MIPU_TASKS = (
+ (49,'mipu_start',0x1011bc66,'8c4b01210279dc3b9204','mstart'),
+ (51,'mipu_config',0x100c93b6,'2de9f0410d4604464ff00007','copy'),
+ (52,'mipu_close',0x1011bb08,'2de9f0470646e820','copy'),
+ (53,'mipu_close_tail',0x1011bc4c,'bde8f047fcf011be','mtail'),
+)
+MIPU_IRQS = (
+ (99,'mipu0_irq',0x1011b664,'70b5f04d00242146','mipu'),
+ (100,'mipu1_irq',0x1011b628,'70b5ff4d00240121','mipu'),
+)
+
 WINDOWS = (
  (8, 'dcf_writer_return', 0x1009fc34, '85f88c004ff00005', 'copy'),
  (15, 'stock_shutter_state_copy', 0x101e3396, '6a68a4f5ba706168faf7b0f8', 'bl'),
@@ -138,12 +149,15 @@ IRQ_WINDOWS = (
 
 
 def irq_asm(k, name, old, end, mode, active_slot):
-    is_tg = k in (86, 87)
+    is_tg = k in (86, 87, 99, 100)
     seq_off = TG_SEQ_OFF if is_tg else G0_SEQ_OFF
     ring_off = TG_RING_OFF if is_tg else G0_RING_OFF
 
     prefix = ''
-    if mode == 'irq87':
+    if mode == 'mipu':
+        load_vals='movs r4,#0;movs r5,#0;'
+        suffix=raw(old[:2])+c('r5',0x20380024)+raw(old[4:])+br(end)
+    elif mode == 'irq87':
         prefix = (c('r6', 0x41080c02) + c('r5', 0xc1806bfc) +
                   'ldr r4,[r0,#0x44];subs r6,r6,#1;')
         load_vals = 'ldr r4,[sp,#20];movs r5,#0;'
@@ -331,7 +345,12 @@ def install_legacy_rate(plan,active_slot):
 
 def install(plan, get, record, alloc_cb, burst_cb, post_cb, dma_cb, stop_cb, active_slot, nef_callbacks=None):
     rows = []
-    for k, name, site, h, mode in WINDOWS:
+    observe_mipu = SERIES == 'v11.2'
+    tasks = MIPU_TASKS + WINDOWS if observe_mipu else WINDOWS
+    irqs = MIPU_IRQS + IRQ_WINDOWS if observe_mipu else IRQ_WINDOWS
+    if observe_mipu:
+        assert plan.image.words(0x1011ba28,1)==(0x20380024,)
+    for k, name, site, h, mode in tasks:
         old = bytes.fromhex(h)
         end = site + len(old)
         post_c = None
@@ -345,7 +364,13 @@ def install(plan, get, record, alloc_cb, burst_cb, post_cb, dma_cb, stop_cb, act
             post_c=f'mov r0,r5;ldr r1,[r4,#24];ldr r2,[r4,#20];ldr r3,[r4];{call(nef_callbacks["nef_writer_result"])}'
         probe = tap(get, record, k, post_c=post_c)
         stop = end
-        if mode == 'copy':
+        if mode=='mstart':
+            assert plan.image.words(0x1011be98,1)==(0x203800ec,)
+            replay=c('r3',0x203800ec)+raw(old[2:])+br(end)
+        elif mode=='mtail':
+            replay=raw(old[:4])+br(0x10218876)
+            stop=0x10218876
+        elif mode == 'copy':
             replay = raw(old) + br(end)
         elif mode == 'return':
             replay = raw(old[:-2]) + tap(get, record, 204, post_c=f'mov r0,r5;ldr r1,[r4];ldr r2,[r4,#12];{call(dma_cb)}',capture_slot=active_slot) + raw(old[-2:])
@@ -423,7 +448,7 @@ def install(plan, get, record, alloc_cb, burst_cb, post_cb, dma_cb, stop_cb, act
                          compare_at=hex(stop) if stop is not None else None, trampoline=hex(dest | 1),
                          also_records=[k + 1] if mode == 'bracket' else []))
 
-    for k, name, site, h, mode in IRQ_WINDOWS:
+    for k, name, site, h, mode in irqs:
         old = bytes.fromhex(h)
         end = site + len(old)
         dest = plan.address
@@ -712,7 +737,7 @@ def main():
     ap.add_argument('--out', type=Path, required=True)
     ap.add_argument('--prepare-b', action='store_true', default=True, help='Compatibility flag; DUAL always prepares B')
     ap.add_argument('--frames',type=int,choices=[2,5,20],default=2)
-    ap.add_argument('--series',choices=['v11.0','v11.1'])
+    ap.add_argument('--series',choices=['v11.0','v11.1','v11.2'])
     ap.set_defaults(native_nef=False)
     ap.add_argument('--plain-nef',action='store_true',help='v10 uncompressed TIFF RAW12 NEF, no native B-E job')
     ap.add_argument('--c30',action='store_true')

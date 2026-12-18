@@ -1,5 +1,5 @@
 /* Z30 C1.20, finite twenty-frame RAW12 burst. Select the single
- * post-export probe (v11.0) or striped main previews (v11.1). */
+ * post-export probe (v11.0, v11.2 with MIPU trace) or striped main previews (v11.1). */
 #if CAPTURE_FRAMES != 20 || NATIVE_NEF || !PLAIN_NEF || !C30_AUTO || !C30_EXPOSURE
 #error "Expected the twenty-frame C30 build profile"
 #endif
@@ -40,7 +40,11 @@ enum { SHUTTER=15, AF=16, ALLOC=31, JPEG=33, PROGRAM=37, RETURN=38, POST=39,
 
 #define FW 0x0120u
 #define LOADER 0x67f308e7u
-#if C30_STRIPES
+#if C30_MIPU && C30_STRIPES
+#error "MIPU trace belongs to the software preview build"
+#elif C30_MIPU
+#define BUILD 0x20261252u
+#elif C30_STRIPES
 #define BUILD 0x20261241u
 #else
 #define BUILD 0x20261240u
@@ -267,7 +271,14 @@ __attribute__((used,noinline)) void observer_record(struct state *s,uint32_t k,c
         a=word(SW,4)&BITS; b=word(SW,0)&BITS;
         if(a==b)return;
         break;
+#if C30_MIPU
+    case 49: case 51: case 52: case 53:
+        if(!s->session)return;
+        break;
+    case AF: if(s->trace.count>=32 || r[5]!=0xc25a0f0cu || !(word(SW,0)&BITS))return; break;
+#else
     case AF: if(r[5]!=0xc25a0f0cu || !(word(SW,0)&BITS))return; break;
+#endif
     case ALLOC: case POST: if(!ram(r[4],0x3a8))return; break;
     case RETURN: if(r[4]!=RAW_POOL || !ram(r[8],0x38))return; break;
     case BACKEND: if(r[13]!=0x1015760du || !ram(r[0],0x3a8))return; break;
@@ -335,6 +346,17 @@ __attribute__((used,noinline)) void observer_record(struct state *s,uint32_t k,c
         if(v[0]==v[1])goto done;
         if(!(v[0]&0x40000000u) && (v[1]&0x40000000u)) ++s->session;
         break;
+#if C30_MIPU
+    case 49: case 51: case 52: case 53:
+        t=k==53?r[6]:r[0];
+        v[0]=t;v[1]=ram(t,5)?octet(t+4):255;
+        if(k==51){
+            a=r[1];v[2]=a;v[3]=r[2];v[4]=word(a,0xcc);
+            v[5]=word(word(a,12),12);b=word(a,36);v[6]=word(b,0x58);v[7]=word(b,0x78);
+        }
+        v[8]=s->twof.stage;v[9]=s->twof.end_mask;
+        break;
+#endif
     case ALLOC: lease_fields(v,r[4],r[0]);break;
     case RETURN: lease_fields(v,0,r[8]);break;
     case POST: lease_fields(v,r[4],word(r[4],0x1ec));break;

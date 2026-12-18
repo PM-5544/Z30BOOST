@@ -6,11 +6,23 @@ Nikon Z30 / EXPEED 6 Firmware Extensions · C 1.20 · Experimental research
 
 **[开发者手册](docs/README.md)** · [电子快门如何跑到 30 fps](docs/electronic-shutter.md) · [RAW 缓冲池与缓存](docs/buffers.md) · [硬件编码接口](docs/encoding.md) · [源码](c30/v11/)
 
+## 新实测：四个全尺寸 JPEG 作业，约 156 ms
+
+给 Z30 预装两份 5568 × 3712 的 Y/C 样本，各编码两次。匹配历史时，主路连续四张需 **207.766 ms**；主路做三张、副路做一张，两次分别为 **155.643 和 155.799 ms**，合并约 **25.69 张/s**。这是内存内的编码短批次。上面的 30 fps 是曝光节拍；两者均不包含持续写卡能力。
+
+|想复现什么|入口|
+|---|---|
+|为什么一主一副反而慢，三主一副却更快？|[三轮实机对照与量化反馈](docs/jpeg-bench.md) · [Bench 源码、构建和回放](bench/README.md)|
+|为什么提前交给副路会占住 RAW 后端？|[原厂 H+ 与 C30 v11.2 的 MIPU 时间线](docs/mipu.md) · [可调 Y/C 队列模型](tools/yc_queue.py)|
+|没有相机、固件或照片如何验算？|运行 <code>python tools/bench_evidence.py</code>，从[脱敏计数器](data/bench-v12.json)重建结果|
+
+## C30 光学验证
+
 [![4594 组 A 至 T 的实拍时标，20 张的屏幕 FRAME 编号每次增加 2](docs/images/optical-20.jpg)](docs/images/optical-20.jpg)
 
 从左到右、从上到下读 A–T。拍到的屏幕编号从 **007020** 走到 **007058**，每张增加 2。每格上方是相机时钟给出的相对时间。点击查看原图。
 
-## 实机做到哪一步？
+## C30 v11.0 基线
 
 | v11.0 · 4594 组 | 结果 |
 | :-- | :-- |
@@ -20,7 +32,7 @@ Nikon Z30 / EXPEED 6 Firmware Extensions · C 1.20 · Experimental research
 | 导出 | 395.125 s；B–T 的主预览占 216.062 s（54.68%），头部与小图等另计 |
 | 硬编 | 保存后，B 的 5568 × 128 单条 JPEG 在机身上成功，同步服务窗口 1.969 ms |
 
-**30 fps 只描述短连拍的采集节拍。** 当前每次开机限一组。v11.1 将后 19 张主预览拆成 551 次串行硬编，已通过电脑回放，整组机身用时待测。逐帧 AF-C、独立测光、连续多组、原厂级显影和机身回放兼容性仍待验证。
+[v11.2 的 4820 组](docs/mipu.md)再次获得 20 个不同光学状态（29.999773 fps），新增 MIPU 观察点。 当前每次开机限一组。v11.1 将后 19 张主预览拆成 551 次串行硬编，已通过电脑回放，整组机身用时待测。逐帧 AF-C、独立测光、连续多组、原厂级显影和机身回放兼容性仍待验证。
 
 ## 开发者可以直接用哪些数据？
 
@@ -60,10 +72,10 @@ python tools/c30_timing.py
 python tools/buffer_map.py
 ```
 
-第一条复算节拍、光学码、曝光行数、文件大小、模型与故障记录；第二条输出 20 张逐阶段耗时（毫秒）；第三条核对 21 个 RAW 槽位、19 次提交和单条 JPEG 工作区。重新解码和测试缩略图需要自备同组文件。
+第一条复算节拍、光学码、曝光行数、文件大小、模型、故障记录和三轮双 JPEG 实测；第二条输出 20 张逐阶段耗时（毫秒）；第三条核对 21 个 RAW 槽位、19 次提交和单条 JPEG 工作区。重新解码和测试缩略图需要自备同组文件。
 
 - [开发与复现](docs/development.md) · [采集状态、文件格式和错误码](docs/architecture.md)
-- [数据字典](data/README.md) · [C30 源码](c30/) · [EXPEED 6 回放](expeed6/)
+- [数据字典](data/README.md) · [C30 源码](c30/) · [JPEG Bench](bench/) · [EXPEED 6 回放](expeed6/)
 - [版本记录](CHANGELOG.md) · [参与贡献](CONTRIBUTING.md) · [风险报告](SECURITY.md)
 
 实验代码可能导致死机或丢片。仓库只提供研究源码、脱敏记录和时标图，不提供可安装补丁、固件或原片。

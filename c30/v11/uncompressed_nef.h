@@ -97,7 +97,9 @@ static int dates(uint8_t *b,unsigned ex,unsigned dt,unsigned i) {
      * fabricate extra shutter counts or AF measurements. Frame ticks in C3T. */
     unsigned note=field(b,ex,0,0x9286,7,44);
     if(note&&match(b+note,"ASCII",5)&&!b[note+8]) {
-#if C30_STRIPES
+#if C30_MIPU
+        const char msg[]="C30 v112 A; burst WB/EXIF; see C3T";
+#elif C30_STRIPES
         const char msg[]="C30 v111 A; burst WB/EXIF; see C3T";
 #else
         const char msg[]="C30 v110 A; burst WB/EXIF; see C3T";

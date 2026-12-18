@@ -35,7 +35,9 @@ TWOF_STAGES = {
     20:'TWOF_FAIL_TIMING',
     7:'TWOF_TWO_BOUNDARIES_DRAIN_PENDING',
 }
+MIPU_NAMES = {49:'mipu_start',51:'mipu_config',52:'mipu_close',53:'mipu_close_tail'}
 IRQ_NAMES = {
+    99:'mipu0_irq',100:'mipu1_irq',
     86: 'irq86_tg_preack',
     87: 'irq87_tg_preack',
     94: 'irq94_g0_preack',
@@ -77,7 +79,7 @@ def decode(data):
         raise ValueError('Truncated header')
     (magic, version, header, stride, count, cap, loader, fw, build, dropped, overflow, contention,
      overwrite, flags, hz, crc) = struct.unpack_from('<16I', data)
-    is_v11 = build in (0x20261240, 0x20261241)
+    is_v11 = build in (0x20261240, 0x20261241, 0x20261252)
     if version not in (5,7) or (magic, header, stride, cap, loader, fw, hz) != (0x354f3343, 64, 72, 768 if is_v11 else 512, 0x67f308e7, 0x120, 48000000):
         raise ValueError('Header identity or layout mismatch')
     if count > cap:
@@ -102,6 +104,7 @@ def decode(data):
     live = {}
     last_generation = 0
     window = 0
+    names = NAMES | MIPU_NAMES if build == 0x20261252 else NAMES
     last_tick = {}
     health = []
     twof_results = []
@@ -109,7 +112,7 @@ def decode(data):
         cpu = (tag >> 16) & 255
         kind = tag & 65535
         domain = tag >> 24
-        if seq != len(events) or kind not in NAMES or domain != 1 or cpu > 1:
+        if seq != len(events) or kind not in names or domain != 1 or cpu > 1:
             raise ValueError('Sequence, event type, CPU or clock domain mismatch')
         tick = lo | (hi << 32)
         if tick < last_tick.get(cpu, 0):
@@ -121,7 +124,7 @@ def decode(data):
             window += bool(v[1] & 0x40000000 and not v[0] & 0x40000000)
         if session != window:
             raise ValueError('Unexpected full-press observation index')
-        event = dict(seq=seq, event=NAMES[kind], session_window=session, generation=generation or None,
+        event = dict(seq=seq, event=names[kind], session_window=session, generation=generation or None,
                      clock_domain=f'arm_counter_cpu{cpu}', tick=tick, lr=hex(v[11]), operands=v[:11])
         if kind in LEASES:
             identity = tuple(v[2:6])
@@ -325,7 +328,7 @@ def decode(data):
     g0_off = tg_off + tg_count * 24
     tg_start_seq = max(0, tg_seq_total - tg_count)
     g0_start_seq = max(0, g0_seq_total - g0_count)
-    tg_irqs = decode_irq_list(data[tg_off:g0_off], {86, 87}, tg_start_seq)
+    tg_irqs = decode_irq_list(data[tg_off:g0_off], {86,87,99,100} if build==0x20261252 else {86,87}, tg_start_seq)
     g0_irqs = decode_irq_list(data[g0_off:], {94, 96}, g0_start_seq)
 
     starts = [e for e in events if e['event'] == 'group0_cpu_start_request']

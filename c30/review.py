@@ -30,7 +30,7 @@ def verify_exposure(capture):
 
 def checkpoints(directory, group, build, trace, key):
     """Only accept complete groups with matching reports and final readbacks."""
-    probe = build == '0x20261240'
+    probe = build in ('0x20261240', '0x20261252')
     def report(tag):
         data = (directory/f'V{tag}P{group}.BIN').read_bytes()
         words = struct.unpack('<384I', data)
@@ -63,7 +63,7 @@ def review(directory, stock, group):
     need(len(group)==3 and group.isdigit(), 'Use a three-digit group')
     trace=(directory/f'C3T{group}.BIN').read_bytes()
     cap=decode(trace)
-    twenty=cap['build'] in ('0x20261240','0x20261241')
+    twenty=cap['build'] in ('0x20261240','0x20261241','0x20261252')
     need((twenty or cap['build']=='0x2026122b') and cap['lossless'], 'Expected lossless v10.2/v11 trace')
     count,prefix=(20,'FT') if twenty else (5,'F5')
     ev=cap['events']

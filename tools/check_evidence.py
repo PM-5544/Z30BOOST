@@ -3,6 +3,7 @@ import json
 from math import isclose
 from pathlib import Path
 from statistics import mean, median
+from bench_evidence import main as bench_checks
 from c30_timing import split, elapsed
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -184,7 +185,7 @@ def pipeline():
     rate = 2000/mean(r["main_ms"] for r in rows)
     traffic = (2*RAW + 8*5568*3712 + mean(r["main"] for r in rows))*30/1e9
     assert round(rate, 2) == 30.25 and round(traffic, 3) == 7.001
-    print(f'JPEG model: {rate:.2f} fps ideal; peak {max(counts)} inputs; full bridge {traffic:.3f} GB/s')
+    print(f'WB011 equal-lane counterfactual: {rate:.2f} fps ideal; peak {max(counts)} inputs; full bridge {traffic:.3f} GB/s')
 
 
 if __name__ == "__main__":
@@ -194,3 +195,4 @@ if __name__ == "__main__":
     twenty()
     bayer()
     pipeline()
+    bench_checks()
