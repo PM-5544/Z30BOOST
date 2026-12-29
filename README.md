@@ -4,7 +4,20 @@ Nikon Z30 / EXPEED 6 Firmware Extensions · C 1.20 · Experimental research
 
 **一次快门，20 张全尺寸 RAW。** C30 v11.0 在一台 Nikon Z30 上，以 **29.99981 fps** 采集 20 帧 RAW12。停拍后，机身自动生成并回读 20 张无压缩 NEF。首尾相距 **633.337 毫秒**，整组导出约 **6 分 35 秒**。
 
-**[开发者手册](docs/README.md)** · [电子快门如何跑到 30 fps](docs/electronic-shutter.md) · [RAW 缓冲池与缓存](docs/buffers.md) · [硬件编码接口](docs/encoding.md) · [源码](c30/v11/)
+**[开发者手册](docs/README.md)** · [C20 v89 全链路](docs/c20-v89-architecture.md) · [电子快门如何跑到 30 fps](docs/electronic-shutter.md) · [RAW 缓冲池与缓存](docs/buffers.md) · [硬件编码接口](docs/encoding.md) · [C20 源码](c20/) · [C30 源码](c30/v11/)
+
+## 新突破：C20 v89 — 真 20 fps 全尺寸 JPEG + 原机级 720×480 实时取景
+
+在 Nikon Z30（C 1.20）上通过 **双核 `MIPU pair=1`（旁路 `IIP op 0`）+ `JPEG` 单遍反馈 + `Pool 16` 单段 FIFO + `IPU 0x0d`（`2×` 跳行）+ `Pool 28` 硬件双缓冲翻页**，完整跑通连续 **42 张 `5568×3712` RGB JPEG**（`batch=15`，硬件 TG **`19.997109 fps`**，120 Hz 光学时标 **`FRAME 058797 → 059043`**，41 个相邻间隔**全部严格 `+6` 显示帧 = `50.00 ms/帧`**，零丢帧零重复），同时保持 **`720×480 NV12 @ 16.06–16.84 fps`** 实时取景（首帧延迟 **`144.89–151.64 ms`**，`a_copy` 降至 **`25.24 ms`**）。
+
+[![C20 v89 batch=15 的 42 帧光学时标汇总图，FRAME 058797 到 059043 严格递增 6 个 120Hz 显示帧](docs/images/optical-c20-42.jpg)](docs/images/optical-c20-42.jpg)
+
+| 想深入了解什么 | 入口 |
+|---|---|
+| 电子快门、RAW/ISP LUT 克隆、双核 MIPU、JPEG FIFO 与 D-Cache 优化 | [C20 v89 核心架构与全链路流水线](docs/c20-v89-architecture.md) · [C20 v89 源码](c20/) |
+| 为什么不用 CPU 软解，如何用 `IPU 0x0d` + `Pool 28` 双缓冲做出原机级取景 | [原机级 720×480 NV12 实时取景](docs/c20-live-view-ipu.md) · [H+ vs S 黑屏分析](docs/c20-live-view-ipu.md#5-为什么-h-模式预览完美而-s单张模式会黑屏) |
+| `Err`、`ST_EVF_BUSY`、`ST_MIPU_ERR`、`ST_TIMING` 都是怎么修好的 | [踩坑复盘与根因修复全集](docs/c20-troubleshooting.md) · [内存与 ABI 手册](docs/c20-memory-abi.md) |
+| 脱敏实测数据与光学拼图工具 | [batch=15 汇总](data/c20-vh89-batch15-summary.json) · [完整解码 JSON](data/c20-vh89-batch15.json) · [后续路线图](docs/c20-roadmap.md) |
 
 ## 新实测：四个全尺寸 JPEG 作业，约 156 ms
 

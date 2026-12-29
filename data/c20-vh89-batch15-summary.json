@@ -1,0 +1,72 @@
+{
+  "build": "0x2612287e",
+  "name": "c20_vh89",
+  "batch_idx": 15,
+  "status": "ST_SAVED (3)",
+  "err_detail": "0x0",
+  "frames_saved": 42,
+  "frames_admitted": 42,
+  "total_jpg_bytes": 219084425,
+  "jpg_size_min_mb": 5.04,
+  "jpg_size_max_mb": 5.39,
+  "resolution": "5568x3712",
+  "tg_span_ms": 2050.296,
+  "tg_fps": 19.997109,
+  "edge_err_us_range": [-1.19, 14.81],
+  "end_dt_err_us_range": [-9.33, 8.62],
+  "optical_clock": {
+    "display_hz": 120,
+    "frame_first": "058797",
+    "frame_last": "059043",
+    "display_frames_delta": 246,
+    "display_frames_per_shot_avg": 6.0,
+    "every_step_exact_6": true,
+    "time_first": ":51.882",
+    "time_frame20": ":52.882",
+    "time_last": ":53.940",
+    "dropped_frames": 0,
+    "duplicate_frames": 0
+  },
+  "startup_ms": {
+    "used_pre_batch": true,
+    "find_slot": 0.0,
+    "wait_f0_end": 50.93,
+    "a_copy_total": 25.35,
+    "a_copy_pre_cache": 0.0,
+    "a_copy_idmac1": 25.33,
+    "a_copy_post_cache": 0.0,
+    "pool_wait": 0.06,
+    "build_early_isp_tpl": 17.29,
+    "edge0_to_tpl_end": 95.46,
+    "first_preview_after_e0": 151.64
+  },
+  "preview": {
+    "mode": "IPU 0x0d 2x-skip (ys=cs=11136, h=1856, ch=4) + Pool 28 bank1 double-buffer",
+    "resolution": "720x480 NV12",
+    "rendered": 31,
+    "flipped_cnt": 30,
+    "active_changed_cnt": 29,
+    "expired": 0,
+    "reject": 0,
+    "timeout": 0,
+    "stall_tot_ms": 0.0,
+    "approx_fps": 16.06,
+    "age_peak_ms": 514.06,
+    "bank1_disarmed_on_exit": true
+  },
+  "handoff": {
+    "native_ordered": true,
+    "native_errors": 0,
+    "writer_rc": 0,
+    "wait_rc": 1,
+    "resume_rc": 1,
+    "q1_done": 9,
+    "recovery": "not needed"
+  },
+  "sd_write_mb_s": 36.22,
+  "evidence_files": [
+    "jf42_optical_timestamps.png",
+    "C3B015.BIN",
+    "C3B015.decoded.json"
+  ]
+}

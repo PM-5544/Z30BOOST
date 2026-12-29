@@ -2,6 +2,12 @@
 
 这里按研究版本记录能力和限制；版本号对应实验构建，仓库不发布安装包。
 
+## 2026-12-29 · C20 v89（真 20 fps 全尺寸 JPEG + 原机级 720×480 双缓冲实时取景）
+
+- 新增 [`c20/`](c20/) 完整研究源码快照（`c20_vh89`，Build ID `0x2612287e`），包含双核 `MIPU pair=1` 旁路 `IIP op 0`、`tail_job` `Q1` 排空（`stock_live_post`）、`JPEG` 单遍反馈与 `Pool 16` 单段 68 单元 FIFO、`IPU 0x0d`（`2×` 跳行）+ `Pool 28` 硬件双缓冲翻页与粘性 `bank 0` 回退、有限 `IRQ-stall` 三点硬件交叉校验（`phase_witness.h`）以及去冗余 D-Cache 的 `a_copy` 优化（`72.65 ms → 25.24 ms`）。
+- 新增 5 篇面向开发者的详细中文文档：[核心架构](docs/c20-v89-architecture.md)、[实时取景](docs/c20-live-view-ipu.md)、[排障复盘](docs/c20-troubleshooting.md)、[内存与 ABI 手册](docs/c20-memory-abi.md) 与 [后续路线图](docs/c20-roadmap.md)。
+- 实机 `batch=15` 验证：`42/42` 全尺寸 `5568×3712` RGB JPEG（`19.997109 fps`，`5.04–5.39 MB/张`，`ST_SAVED`，`err=0x0`），独立 120 Hz 光学时标 `FRAME 058797 → 059043` 严格每帧 `+6` 显示帧（零丢帧零重复），首帧预览延迟 `151.64 ms`（`b=9` 最低 `144.89 ms`），双缓冲 `29/30` 锁存。归档 [42 帧光学时标图](docs/images/optical-c20-42.jpg) 与 [脱敏遥测 JSON](data/c20-vh89-batch15.json)。
+
 ## 2026-12-18 · 双 JPEG Bench 与 C30 v11.2
 
 - [三版独立测试程序](bench/README.md)：单条、整图、匹配和错配历史、3:1 非对称调度，含本地构建、样本准备、只读解析和 W6 ARM 故障回放。
