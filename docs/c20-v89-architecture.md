@@ -12,20 +12,20 @@
 
 ```mermaid
 flowchart LR
-    TG["Sensor TG\n7348 行 × 490 clk @ 72 MHz\n= 50.007 ms (19.997 fps)"] -->|"DMA Bank 0"| P0["Pool 0 自由槽位 RAW 环\nRAW_COUNT=25, RAW_LIMIT=23\n5600×3728 LE12 (31.3 MB)"]
-    P0 -->|"Frame 0: HW DMA END 直检\n+ IDMAC1 ~20 ms"| AC["backing_a_copy\n(隔离原厂 Frame A)"]
-    P0 -->|"LFF 最新帧优先\nQ0 pair=1 (54.8 ms)"| MIPU["MIPU_0 + MIPU_1 双核\n(松手后 Q1 pair=0, TAIL_SLOTS=2)"]
+    TG["Sensor TG<br/>7348 行 × 490 clk @ 72 MHz<br/>= 50.007 ms (19.997 fps)"] -->|"DMA Bank 0"| P0["Pool 0 自由槽位 RAW 环<br/>RAW_COUNT=25, RAW_LIMIT=23<br/>5600×3728 LE12 (31.3 MB)"]
+    P0 -->|"Frame 0: HW DMA END 直检<br/>+ IDMAC1 ~20 ms"| AC["backing_a_copy<br/>(隔离原厂 Frame A)"]
+    P0 -->|"LFF 最新帧优先<br/>Q0 pair=1 (54.8 ms)"| MIPU["MIPU_0 + MIPU_1 双核<br/>(松手后 Q1 pair=0, TAIL_SLOTS=2)"]
     AC --> MIPU
-    MIPU --> YC["4 槽 YC 环 (FAST)\nPool 8×2 + Pool 9×2\n5568×3712 NV16 (41.34 MB)"]
-    YC -->|"并行只读 (view_worker)"| IPU["IPU 0x0d (锁定 2× 跳行)\n~41–44 ms → Pool 28 3-Bank\n+ IDMAC1 0.35ms 1-Vsync 闪框"]
-    YC -->|"主路 JPEG_SYNC 0x113 (~52 ms)"| JPG["主路 jpg_worker\n单遍 scale 反馈 (~5.0 MB)"]
-    YC -.->|"拍后 BARRIER 按需门控\nJPEG_ENC 0x114 (lane 1)"| JPG2["副路 jpg2_worker\n2-unit Pool 16 中转"]
-    JPG --> P16["Pool 16 单段环形 FIFO\n70 × 3.46 MB = 242.1 MB\n(wraps=2 轻松撑满 100 张)"]
+    MIPU --> YC["4 槽 YC 环 (FAST)<br/>Pool 8×2 + Pool 9×2<br/>5568×3712 NV16 (41.34 MB)"]
+    YC -->|"并行只读 (view_worker)"| IPU["IPU 0x0d (锁定 2× 跳行)<br/>~41–44 ms → Pool 28 3-Bank<br/>+ IDMAC1 0.35ms 1-Vsync 闪框"]
+    YC -->|"主路 JPEG_SYNC 0x113 (~52 ms)"| JPG["主路 jpg_worker<br/>单遍 scale 反馈 (~5.0 MB)"]
+    YC -.->|"拍后 BARRIER 按需门控<br/>JPEG_ENC 0x114 (lane 1)"| JPG2["副路 jpg2_worker<br/>2-unit Pool 16 中转"]
+    JPG --> P16["Pool 16 单段环形 FIFO<br/>70 × 3.46 MB = 242.1 MB<br/>(wraps=2 轻松撑满 100 张)"]
     JPG2 -.-> P16
-    P16 -->|"异步 sd_worker\n独立 MKDIR 子目录 (~48 MB/s)"| SD["SD 卡\nA:\\Z30\\B000\\J0000.JPG"]
+    P16 -->|"异步 sd_worker<br/>独立 MKDIR 子目录 (~48 MB/s)"| SD["SD 卡<br/>A:\Z30\B000\J0000.JPG"]
 ```
 
-五个工作线程的分工与严格所有权边界：
+采集侧与五个独立工作线程的分工与严格所有权边界：
 - **采集侧（IRQ 86/87/94/96 + `twof` 状态机）**：通过自由槽位分配器 `alloc_free_raw_slot()` 喂给传感器下一个空闲 RAW 槽，同时做四重硬件 Pre-ACK 采样与 `250 µs` 硬件交叉校验（[`phase_witness.h`](../c20/phase_witness.h)）。
 - **`c30_worker`（主调度 + MIPU 线程）**：并行完成池申请与早期 ISP 模板预建、硬件直检 Frame 0 DMA END 并用 `IDMAC1` 隔离拷贝 Frame 0、执行 `MIPU`（`FAST` 阶段 `Q0 pair=1` 约 `54.8 ms`；交还原厂后 `SUSTAIN` 阶段 `Q1 pair=0` 约 `105.3 ms`），并负责无死锁原厂交接与资源释放。
 - **`jpg_worker`（主路 JPEG 编码线程）**：驱动 `JPEG_CODEC (0x113)` 单遍缩放反馈编码（`~52 ms/帧`），直接发布进 `Pool 16` 单段 FIFO。
@@ -73,14 +73,14 @@ flowchart LR
 ### 3.4 后台极速排空（`TAIL_SLOTS = 2`）与接近物理极限的 SD 写卡
 实机剖析 `C3BLog` 逐帧耗时后，`v97` 精准消除了 4 个隐形时间黑洞：
 1. **`TAIL_SLOTS = 2u`**：`SUSTAIN` 阶段我们本来就持有 2 个 YC 槽（`yc_ring[0..1]`），原版 `TAIL_SLOTS=1` 硬把 `MIPU Q1 (105 ms)` 和 `JPEG 0x113 (53 ms)` 串行成 `158 ms/张 (6.3 fps)`；改为 `2` 后完全流水重叠，提速 **+52%** 至 **`105 ms/张 (9.5 fps)`**，松手后 20 张剩余 RAW 在 2–3 秒内全部解算完毕，**MIPU/JPEG 彻底不再是瓶颈**。
-2. **`MKDIR (0x102c8c27)` 独立批次目录**：每组连拍自动创建干净目录 `A:\Z30\B000\ .. B999\`，把 FAT32 `sd_open` 耗时从扁平目录（数千文件）时的 **`10–22.7 ms`** 压到 **`5.4–6.4 ms`**。
+2. **`MKDIR (0x102c8c27)` 独立批次目录**：每组连拍自动创建干净目录 `A:\Z30\B000\ .. B999\`，把 exFAT / FAT32 `sd_open` 耗时从扁平目录（数千文件）时的 **`10–22.7 ms`** 压到 **`5.4–6.4 ms`**。
 3. **移除每帧冗余 `exists_file()` 查重与保存后 104 次预扫描**：写卡每张再省 **`~7.5 ms`**（100 张省 `750 ms`），保存完成后锁占用从 **`720 ms`** 压到 **`< 20 ms`**。
 4. **`BARRIER` 阶段保持 SD 持续写入 + 取消日常调试断点文件（`C3D/C3E/C3G/C3H`）**：整机 5 秒 99/100 张（~505 MB `NORM L`）在 UHS-I 卡（~48 MB/s）上松手后仅需 **8.9 s** 完成全部落盘与资源回收，已紧贴 SD 卡物理写盘下限。
 
 ### 3.5 菜单/回放全生命周期安全（根治“后台处理中进菜单死机重启”）
 尼康 Z30 进入菜单或回放时，原厂固件会主动停掉 Live View 并把寄存器置为 **`ui (0xC181F6FC) = 4`、`cam_ph (0xC18A6300) & 0xFF = 0x01`、`EVF_Q0 = 0`、`HW0 = 0`**（而 Live View 时为 `ui ∈ {1,2}`、`cam_ph & 0xFF = 0x08`、`EVF_Q0 = 1`）。
 
-`c20_v97` 在 [patch.c](../c20/patch.c#L2218-L2247) 引入 `in_live_view()` 与 `non_lv_ui_idle()`：
+`c20_v97` 在 [patch.c](../c20/patch.c#L2222-L2247) 引入 `in_live_view()` 与 `non_lv_ui_idle()`：
 - **`recover_evf_clean()` 硬护栏**：只要 `!in_live_view()`，绝对禁止调用 `EVF_CFG / EVF_RESUME`；
 - **`give_camera_back_core()`、`stock_live_post()` 与 `display_receipt()`**：明确识别“用户主动切去菜单/回放（`non_lv_ui_idle()`）”是合法的后台运行态（实机证明在 `ui=4, EVF_Q0=0` 下 `MIPU Q1`、`JPEG 0x113`、`SD WRITE` 全部 100% 正常工作），既不误报 `ST_DISPLAY_WAIT`，也不触发危险的 EVF 重启，后台静默完成全部存盘并将菜单状态刷新为“连拍JPG已保存”。
 
@@ -88,7 +88,7 @@ flowchart LR
 
 ## 4. 自动化 USB 实机闭环迭代体系
 
-配合 Wonder Lantern PR #153 的 `TEST.PAT` 与补丁内置的 `0x9FFB` 调试扩展，我们在 Z30 上建立了**全自动 10 秒热部署 + 实机压力测试闭环**（见 [`../tools/auto_test_z30.py`](../tools/auto_test_z30.py)）：
+配合 [Wonder Lantern PR #153](https://github.com/WonderLantern/wonder-lantern-z30/pull/153) 的 `TEST.PAT` 与补丁内置的 `0x9FFB` 调试扩展（客户端参考 [`../c20/usb_ctl.py`](../c20/usb_ctl.py)），我们在 Z30 上建立了**全自动 10 秒热部署 + 实机压力测试闭环**：
 1. **自动编译 + 离线仿真**：WSL `arm-none-eabi-gcc` 编译、`make.py` 重定位与直跳审计、`sim_v91.c` 多场景 C 调度器仿真；
 2. **USB 自动推送 + SHA-256 回读校验 + `0x9FF0` 软重启**：无需插拔 SD 卡和手拧电源开关，约 **10 秒**完成重启上线；
 3. **双扩展链式挂载**：把 `WL.PATCH` 的 `0x9FFB` 查找表写入 `DEBUG_STATE_CELL + 0x60`，再热加载 `TEST.PAT` 链式挂接 `0x9FF0`（软重启）/ `0x9FFC`（按键注入）/ `0x9FFD`（LCD 截屏）/ `0x9FFF`（触控注入）；

@@ -4,7 +4,7 @@
 
 按一次快门，Nikon Z30 原厂静帧通路拍完第 0 帧（Frame A）就会请求停止，哪怕传感器本身完全具备全尺寸电子连续读出的物理带宽；而在原厂 `H+` 连拍模式下，机身不仅被限制在 11 fps，还会把传感器/ISP/显示/写卡绑死在原厂单线程状态机里。
 
-本文把整个**“解锁全尺寸电子快门连拍”**从底层原理、固件逆向钩子、曝光守恒推导、Group 0 DMA 帧间无缝接力、正常 `STOP` 精准延后，一直到 C20 v97 演进出的 **自由槽位循环 + 防原厂 H+ 抢拍 + 硬实时相位见证**，逐层完整拆解，方便开发者彻底读懂并复现。
+本文把整个“**解锁全尺寸电子快门连拍**”从底层原理、固件逆向钩子、曝光守恒推导、Group 0 DMA 帧间无缝接力、正常 `STOP` 精准延后，一直到 C20 v97 演进出的 **自由槽位循环 + 防原厂 H+ 抢拍 + 硬实时相位见证**，逐层完整拆解，方便开发者彻底读懂并复现。
 
 > **范围说明**：本文所说的“解锁”指**全尺寸（`5600×3728` RAW12）照片的电子连续读出与节拍编程**。没有改动机械快门结构，也没有验证超出原厂硬件极限的单张最短快门速度。所有地址仅适用于 **Nikon Z30 固件 C 1.20（`EG209020.BIN`，加载基址 `0x10020000`）**；文中 ROM 指令地址用偶数地址表示，C 源码中的 Thumb 函数指针最低位为 `1`。
 
@@ -18,7 +18,9 @@ Nikon Z30 内部有两套必须严格区分的硬件时钟：
 
 传感器全尺寸 RAW 有效读出高度为 **`3728` 行**，因此一帧的卷帘读出本身只需要：
 
-$$T_{\text{readout}} = \frac{3728 \times 490}{72\,000\,000} \approx 25.371\text{ ms}$$
+$$
+T_{\text{readout}} = \frac{3728 \times 490}{72\,000\,000} \approx 25.371\text{ ms}
+$$
 
 只要整帧周期行数 `PERIOD_LINES` 大于有效读出加上垂直消隐余量，电子快门就能以任意均匀节拍连续滚动曝光。下表对照了原厂单拍、**C30（30 fps）** 与 **C20（20 fps）** 的核心时序参数：
 
@@ -35,7 +37,7 @@ C30: ceil(72,000,000 / (30 * 490)) 向上取偶数 = ceil(4897.959) = 4898 行
 C20: ceil(72,000,000 / (20 * 490)) 向上取偶数 = ceil(7346.939) = 7348 行
 ```
 
-在代码里为了防止几十帧到一百帧后累积浮点/整除误差，第 `i` 帧相对 Frame A 的理论 `CNTPCT` 时刻用精确有理整数公式计算（[stream/controller.h](../c20/stream/controller.h#L60)）：
+在代码里为了防止几十帧到一百帧后累积浮点/整除误差，第 `i` 帧相对 Frame A 的理论 `CNTPCT` 时刻用精确有理整数公式计算（[stream/controller.h](../c20/stream/controller.h#L63)）：
 
 ```c
 // CNTPCT_ticks = edge * PERIOD_LINES * 490 * (48MHz / 72MHz) = edge * PERIOD_LINES * 980 / 3
@@ -52,10 +54,10 @@ static u64 phase(u32 edge) { return (edge * Q20 * 980u + 1u) / 3u; }
 
 ```mermaid
 flowchart TD
-    L1["第一层：静态周期表旁路 (0x1013B60E)\n拦截 Type 5 静帧请求 → 强制返回 4898(C30) / 7348(C20) 行"] --> L2
-    L2["第二层：曝光行数守恒与 SPI 核验 (0x10114DE2 / 0x101401F6)\n原厂算完后联合修正 +0xA0 与 +0xB8，保持 A0-2*B8 恒定并核验发包"] --> L3
-    L3["第三层：Group 0 DMA 接力与正常 STOP 延后\n(0x101172B6 / 0x100B4332 / 0x100B0C00 / 0x101172FC)\n每帧 ~88μs 换写入目标，单帧棘轮放行正常 STOP，尾帧非阻塞交还原厂"] --> L4
-    L4["第四层：四重硬件中断见证 + 防原厂 H+ 抢拍\n(IRQ 86/87/94/96 + phase_witness.h + 0x10222508)\n±20μs 硬件 DMA END 铁证 + 250μs IRQ-stall 交叉校验 + 封锁原厂续拍"]
+    L1["第一层：静态周期表旁路 (0x1013B60E)<br/>拦截 Type 5 静帧请求 → 强制返回 4898(C30) / 7348(C20) 行"] --> L2
+    L2["第二层：曝光行数守恒与 SPI 核验 (0x10114DE2 / 0x101401F6)<br/>原厂算完后联合修正 +0xA0 与 +0xB8，保持 A0-2*B8 恒定并核验发包"] --> L3
+    L3["第三层：Group 0 DMA 接力与正常 STOP 延后<br/>(0x101172B6 / 0x100B4332 / 0x100B0C00 / 0x101172FC)<br/>每帧 ~88μs 换写入目标，单帧棘轮放行正常 STOP，尾帧非阻塞交还原厂"] --> L4
+    L4["第四层：四重硬件中断见证 + 防原厂 H+ 抢拍<br/>(IRQ 86/87/94/96 + phase_witness.h + 0x10222508)<br/>±20μs 硬件 DMA END 铁证 + 250μs IRQ-stall 交叉校验 + 封锁原厂续拍"]
 ```
 
 ---
@@ -79,14 +81,14 @@ flowchart TD
 
 原厂固件在 **`0x1013B60E`** 选择 TG 周期时，一旦发现 Type 5 的 `[r5 + #0x3C] == 0`，就会直接跳转到 **`0x1013B69C`** 去查 ROM 静态周期表，**完全忽略 `[r5 + #0xA0]` 里的值**。
 
-我们的解法不是强行篡改 `+0x3C`（那会连带改变原厂多处下游分支），而是在 `0x1013B60E..0x1013B622` 整个基本块插入精确门控跳板（[c20/make.py](../c20/make.py#L226-L254)、[c30/build_observer.py](../c30/build_observer.py#L457-L495)）：
+我们的解法不是强行篡改 `+0x3C`（那会连带改变原厂多处下游分支），而是在 `0x1013B60E..0x1013B622` 整个基本块插入精确门控跳板（[c20/make.py](../c20/make.py#L263-L315)、[c30/build_observer.py](../c30/build_observer.py#L486-L518)）：
 1. 保存/恢复全部 `APSR` 标志，**绝不破坏原厂条件分支语义**；
 2. 仅当以下 **8 项条件同时成立** 时，才返回目标周期 `s->tg_target_lines`（`4898` 或 `7348`）：
    - `active_slot` 非空且 `phase == RECORDING`；
    - `exp_b8 != 0` 且 `tg_target_lines != 0`（证明第二层曝光修正已成功跑过）；
    - `twof.armed == 1 && twof.stage == TWOF_ALLOCATED`；
    - `r5 == 0xC18E4EBC`、`[r5] == 5`、`[r5+0xA8] == 490`、`[r5+0xA0]` 为原厂或目标周期。
-3. 待 Frame A 启动后，还会回读事件 215/216 确认**两路 TG 硬件寄存器 Bank 0/1（`0x20063000`、`0x20063040`）**确实都拿到了 `cycles = 490`、`period = PERIOD_LINES` 以及预期控制字 `0x11022 / 0x11122`。取景和准备阶段的 TG 时序丝毫不受影响。
+3. 待 Frame A 启动后，还会回读事件 215/216 确认**两路 TG 硬件寄存器 Bank 0/1**（`0x20063000`、`0x20063040`）确实都拿到了 `cycles = 490`、`period = PERIOD_LINES` 以及预期控制字 `0x11022 / 0x11122`。取景和准备阶段的 TG 时序丝毫不受影响。
 
 ---
 
@@ -94,12 +96,13 @@ flowchart TD
 
 早期 `v10.1` 尝试直接改帧率查找表强制 30 fps，结果实拍同一场景、EXIF 同样标着 `1/800 s` 的两张 RAW，亮度竟然过曝了整整 **`4.51 EV`**（详见[过曝对照](exposure.md)）。原因在于静帧路径跳过了一遍快门寄存器重算：帧周期拉长了，但电子快门复位行号 `+0xB8` 仍停留在旧值，导致每行的有效积分行数 `A0 - 2 × B8` 凭空多出了 `760` 行！
 
-从 `v10.2` 到 `C20 v97`，我们采用**“先让原厂算完，再联合守恒重写，最后在 SPI 发包口实测校验”**的三步铁律（[patch.c `adjust_still` / `witness_shutter`](../c20/patch.c#L661-L725)）：
+从 `v10.2` 到 `C20 v97`，我们采用“**先让原厂算完，再联合守恒重写，最后在 SPI 发包口实测校验**”的三步铁律（[patch.c `adjust_still` / `witness_shutter`](../c20/patch.c#L656-L707)）：
 
-1. **计算点钩子（`0x10114DE2` → `adjust_still()`）**：紧跟原厂静帧曝光计算函数之后运行。读取原厂算好的 `a = [q+0xA0]`、`b = [q+0xB8]`、`fine = [q+0xBC]`，算出原厂有效曝光行数：
-   $$\Delta = a - 2b$$
-   然后保持 $\Delta$ 和 `fine` **绝对不变**，将周期和快门偏移联合改写为：
-   $$a' = \text{PERIOD\_LINES}, \qquad b' = \frac{\text{PERIOD\_LINES} - \Delta}{2}$$
+1. **计算点钩子（`0x10114DE2` → `adjust_still()`）**：紧跟原厂静帧曝光计算函数之后运行。读取原厂算好的 `a = [q+0xA0]`、`b = [q+0xB8]`、`fine = [q+0xBC]`，算出原厂有效曝光行数 $\Delta = a - 2b$；然后保持 $\Delta$ 与 `fine` **绝对不变**，记目标周期行数为 $N_{\text{period}}$（即 `PERIOD_LINES`），将周期和快门偏移联合改写为：
+
+   $$
+   a' = N_{\text{period}}, \qquad b' = \frac{N_{\text{period}} - \Delta}{2}
+   $$
 
    以 `1/800 s`（原厂 `a = 4138, b = 1980, Δ = 178`）为例：
 
@@ -149,7 +152,7 @@ flowchart TD
 #### 3. 单帧棘轮：正常 `STOP` 延后门控（`0x100B0C00` → `twof_defer_normal_stop()`）
 原厂 Group0Task 在每一帧读出结束时，会在 **`0x100B0C00`** 调用 `0x100B0966` 发出“正常单张完成 STOP”。我们**只挂钩这个正常分支**，绝不拦截错误/异常中止路径（`0x100B0D22` 或致命停止 `0x10121E64`）。
 
-门控函数 `twof_defer_normal_stop()`（[c20/patch.c](../c20/patch.c#L1395-L1414)）像一颗严格的“单帧棘轮”，**必须全部满足以下条件**才返回 `1` 跳过这一次 STOP：
+门控函数 `twof_defer_normal_stop()`（[c20/patch.c](../c20/patch.c#L1214-L1233)）像一颗严格的“单帧棘轮”，**必须全部满足以下条件**才返回 `1` 跳过这一次 STOP：
 
 ```c
 // 仅当以下 8 项全部同时为真，才放行下一帧；否则立刻走原厂 STOP 路径：
@@ -171,7 +174,9 @@ LOAD(f->b_hold_stop)          // 允许延后标志有效（松手或循环退�
 - **绝不能在 `0x101172FC`（原厂 TG OFF 回调）里 `SLEEP` 或轮询**！原厂拍摄任务被阻塞会导致 Group0 卡死在 `[0xd40, 0xd40, 1, 1]`、机身 `0xC18A6300` 卡死在 `0x1020201 (Err)`。
 - 因此 `after_tg_off()` 只做极轻量的原子快照并置 `s->off_done = 1` 后**立刻返回**；真正的末帧收尾证明 `finish_native()` 放在独立的 `c30_worker` 线程里执行，严格验证 5 个硬件时间戳满足单调因果链：
 
-$$\text{TG\_OFF (211)} < \text{末帧 DMA\_END (IRQ94)} \le \text{STOP\_POLICY (0x100B0C00)} \le \text{SW\_STOP (89)} < \text{STOP\_ACK (IRQ94 bit3)}$$
+```text
+TG_OFF (211)  <  末帧 DMA_END (IRQ94)  ≤  STOP_POLICY (0x100B0C00)  ≤  SW_STOP (89)  <  STOP_ACK (IRQ94 bit3)
+```
 
 同时确认 `stop_lr == 0x100B3EA7`、`queued == notified`、且末帧边界到 `STOP_ACK` 之间没有多余的 `TG87` 边沿。全部通过后才置 `s->log.proof.g0_ok = 1`，随后归还所有未占用资源并交回原厂完成 Frame A 存盘。
 
@@ -199,7 +204,7 @@ $$\text{TG\_OFF (211)} < \text{末帧 DMA\_END (IRQ94)} \le \text{STOP\_POLICY (
 #### 3. 彻底消除原厂 `H+` 抢拍（`0x10222508` & `0x1045A7F8`）
 在 C20 早期版本（v89 之前），机身处于 `H+` 模式以获得无黑屏显示链路（`ui_flags = 0x01010002`），但如果用户一直按着快门且 C20 因满额（100 张）或保护提前退出，原厂 `H+` 状态机会顺势接管继续狂拍。
 
-在 **C20 v92–v97** 中，我们反汇编定位了原厂释放模式判定点并加上了两个无调用（call-free）安全钩子（[c20/make.py](../c20/make.py#L163-L185)、[c20/patch.c](../c20/patch.c#L2050-L2085)）：
+在 **C20 v92–v97** 中，我们反汇编定位了原厂释放模式判定点并加上了两个无调用（call-free）安全钩子（[c20/make.py](../c20/make.py#L180-L212)、[c20/patch.c](../c20/patch.c#L2018-L2055)）：
 - **`cap_is_cont`（`0x10222508`, 26 B）**：原厂决定是否触发下一轮 `H+/CH/CL` 连拍（`0x10225914 → 0x46`）的统一判断块。当 C20 处于 `stage >= TWOF_ALLOCATED` 时强制返回 **`0`**，彻底封锁原厂续拍接管（实机 5 秒 100 张测试中命中 `cap_supp_hits = 7..15`，`new_photo = 0`，零抢拍！）；而在 `TWOF_ARMED` 阶段返回 `1`，让 `S` 模式也能预借连拍路径。
 - **`ui_get_rel`（`0x1045A7F8`, 8 B）**：覆盖全部 21 处 UI/显示查询点，在武装与采集期（`!returned`）对外统一报告 `H+ (3)`。
 
@@ -251,17 +256,17 @@ $$\text{TG\_OFF (211)} < \text{末帧 DMA\_END (IRQ94)} \le \text{STOP\_POLICY (
 
 | 功能环节 | ROM 钩子地址（偶数） | 原字节长度 | 核心代码入口 |
 | --- | --- | ---: | --- |
-| 静帧曝光联合修正（`A0/B8` 守恒） | `0x10114DE2` | 10 B | [adjust_still](../c20/patch.c#L661) · [c30_exposure.inc](../c30/c30_exposure.inc) |
-| 传感器 SPI 快门包发前核验 | `0x101401F6` | 10 B | [witness_shutter](../c20/patch.c#L696) |
-| 旁路 Type 5 静态周期表（4898 / 7348） | `0x1013B60E` | 20 B | [custom_install](../c20/make.py#L226-L254) |
-| Frame A 全尺寸 RAW 分配拦截与建环 | `0x100B4686` | 12 B | [twof_on_alloc_a](../c20/patch.c#L1291) |
-| 从原厂照片任务 Event 4 切入连拍循环 | `0x101172B6` | 12 B | [twof_run_burst](../c20/patch.c#L1616) |
-| Group 0 DMA Bank 0 帧间地址提交 | `0x100B4332`（调用） | — | [burst_queue](../c20/patch.c#L1458) |
-| 正常单张 `STOP` 延后棘轮 | `0x100B0C00` | 8 B | [twof_defer_normal_stop](../c20/patch.c#L1395) |
-| 原厂 `TG OFF` 后非阻塞交接快照 | `0x101172FC` | 10 B | [after_tg_off](../c20/patch.c#L1689) |
-| 四重硬件 Pre-ACK 中断记录 | `0x101222EC` / `2BC` / `1A38` / `197C` | 各 8–10 B | [irq_asm](../c30/build_observer.py#L140-L234) |
+| 静帧曝光联合修正（`A0/B8` 守恒） | `0x10114DE2` | 10 B | [adjust_still](../c20/patch.c#L656) · [c30_exposure.inc](../c30/c30_exposure.inc) |
+| 传感器 SPI 快门包发前核验 | `0x101401F6` | 10 B | [witness_shutter](../c20/patch.c#L687) |
+| 旁路 Type 5 静态周期表（4898 / 7348） | `0x1013B60E` | 20 B | [custom_install](../c20/make.py#L263-L315) |
+| Frame A 全尺寸 RAW 分配拦截与建环 | `0x100B4686` | 12 B | [twof_on_alloc_a](../c20/patch.c#L1126) |
+| 从原厂照片任务 Event 4 切入连拍循环 | `0x101172B6` | 12 B | [twof_run_burst](../c20/patch.c#L1621) |
+| Group 0 DMA Bank 0 帧间地址提交 | `0x100B4332`（调用） | — | [burst_queue](../c20/patch.c#L1344) |
+| 正常单张 `STOP` 延后棘轮 | `0x100B0C00` | 8 B | [twof_defer_normal_stop](../c20/patch.c#L1214) |
+| 原厂 `TG OFF` 后非阻塞交接快照 | `0x101172FC` | 10 B | [after_tg_off](../c20/patch.c#L1697) |
+| 四重硬件 Pre-ACK 中断记录 | `0x101222EC` / `2BC` / `1A38` / `197C` | 各 8–10 B | [irq_asm](../c30/build_observer.py#L151-L245) |
 | 硬件交叉校验 `IRQ-stall` 相位见证 | 软件模块 | — | [phase_witness.h](../c20/phase_witness.h) |
-| 封锁原厂 `H+/CH/CL` 抢拍续拍 | `0x10222508` | 26 B | [hook_cap_is_cont](../c20/patch.c#L2064) |
-| UI 释放模式统一查询 | `0x1045A7F8` | 8 B | [hook_ui_is_cont](../c20/patch.c#L2055) |
+| 封锁原厂 `H+/CH/CL` 抢拍续拍 | `0x10222508` | 26 B | [hook_cap_is_cont](../c20/patch.c#L2026) |
+| UI 释放模式统一查询 | `0x1045A7F8` | 8 B | [hook_ui_is_cont](../c20/patch.c#L2018) |
 
 按[缓冲数据复算方法](buffers.md)和[C20 全链路架构](c20-v89-architecture.md)可以继续追踪 RAW 离开传感器之后的双核 MIPU、零漂移 IPU 取景、硬件双路 JPEG 编码与极速写卡流水线。

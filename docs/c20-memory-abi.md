@@ -23,11 +23,11 @@
 - **`RAW_ALLOC` (`0x10141cdf`) / `RAW_FREE` (`0x10141d7b`)**：Pool 0 RAW 缓冲分配与释放。
 - **`YC_ALLOC_P8` (`0x10142a79`) / `YC_ALLOC_P9` (`0x10142acb`) / `POOL_FREE_YC16` (`0x10142b51`)**：Pool 8 / 9 / 16 分配与释放。
 - **`M_ALLOC` (`0x101418b7`) / `M_COPY` (`0x101419cb`) / `M_FREE` (`0x10141b39`)**：元数据对象克隆接口。**`M_ALLOC` 必须传 `(1, 1)`**，传 `(0, 0)` 会失败。
-- **`IDMAC1` (`0x101f4b19`)**：`U IDMAC1(const void *desc, U timeout)`。硬件 2D DMA，`height` 字段仅 **13-bit（`≤ 8191`）**；用于 Frame 0 RAW 拷贝（`8400×3728`, `~25.2 ms`）以及 Pool 28 显存 bank-to-bank 拷贝（`720×720`, **`0.35 ms`**）。
+- **`IDMAC1` (`0x101f4b19`)**：`U IDMAC1(const void *desc, U timeout)`。硬件 2D DMA，`height` 字段仅 **13-bit（`≤ 8191`）**；用于 Frame 0 RAW 拷贝（`8400×3728`, `~20–25 ms`）以及 Pool 28 显存 bank-to-bank 克隆（`Y: 768×480` + `UV: 768×240`，共 `552,960 B`，**`0.35 ms`**）。
 - **`MIPU_ENQ` (`0x100aa1e1`) / `MIPU_PREP` (`0x100aac4b`) / `MIPU_SUBMIT_Q0` (`0x100c9e99`)**：`Queue 0` 入队、组包与提交（支持 `pair=1` 双核并行）。
 - **`MIPU_SUBMIT_Q1` (`0x100c9f25`)**：`U (void *cmd, U timeout_ms)`。`Queue 1` 单核提交，尾段 `tail_job` 使用此接口与原厂 EVF 并行排空（v97 升级为 `TAIL_SLOTS = 2` 双槽重叠 `MIPU Q1 ∥ JPEG`）。
 - **`JPEG_BUILD` (`0x100978a5`) / `JPEG_SYNC` (`0x10219469`)**：硬件 `0x113` 主路 JPEG 编码器。
-- **`JPEG_ENC_SYNC` (`0x10125caf`)**：硬件 `0x114` 副路 JPEG 编码器同步入口（支持 `0x9FFB cmd 18` 动态开关，默认关闭以避免与 `MIPU pair=1` 争夺 DDR 带宽）。
+- **`JPEG_ENC_SYNC` (`0x10125caf`)**：硬件 `0x114` 副路 JPEG 编码器同步入口（默认自适应模式 `dual_jpg_mode = 0`：连拍 `FAST` 期关闭避免与 `MIPU pair=1` 争夺 DDR 带宽，拍后 `BARRIER` 期按需启用辅助排空；支持 `0x9FFB cmd 18` 动态切换）。
 - **`IPU_SVC` (`0x100e9b09`)**：`U IPU_SVC(U svc_id, void *ctx, U cb)`。`svc_id = 0x0d` 为缩放与色彩空间转换（CSC），成功回调消息号为 `0x42183009`；源行跨度受硬件 **14-bit（`≤ 16383`）** 限制，故 `5568` 宽下最大合法跳行为 `2×`（`11136`）。
 - **`EVF_CFG` (`0x100aa5cf`) / `EVF_RESUME` (`0x100aa62d`) / `EVF_UPDATE` (`0x100aa665`) / `EVF_STOP` (`0x100aa70b`)**：原厂实时取景状态机接口。
 - **`PHOTO_PHASE` (`0x1020bb8b`)**：返回当前原厂拍摄阶段，闲置时为 `0`。
@@ -45,8 +45,8 @@
 | `0xC1832D34` | `anchor_ptr` | 驻留态锚点指针；运行中 **`struct state *s = *(U*)0xC1832D34 + 0x450`** |
 | `0xC1F87A74` | `SW` | 拍摄开关状态字（按住快门掩码 `BITS = 0xC0000000`） |
 | `0xC26636BC` | `G0_MODE_BYTE` | `G0` 释放模式字节，用于检查拍摄期间是否被意外篡改 |
-| `0xC181F6FC` | `ADDR_UI_STATE` | 原厂顶层 UI 状态字：**`0x0000` = Live View，`0x000A` = 菜单，`0x0004` = 回放**；`in_live_view()` 依此避免非取景界面误调 `EVF_RESUME` 或写入 LCD 显存 |
-| `0xC18A6300` | `ADDR_CAM_PHASE` | 机身核心状态阶段字（`0x1020201` 代表陷入 `Err` 故障态） |
+| `0xC181F6FC` | `ADDR_UI_STATE` | 原厂顶层 UI 状态字节：**`1` 或 `2` = Live View（同时 `0xC18A6300` 低字节为 `0x08`），`4` = 菜单/回放（同时 `0xC18A6300` 低字节为 `0x01`）**；`in_live_view()` 依此避免非取景界面误调 `EVF_CFG / EVF_RESUME` |
+| `0xC18A6300` | `ADDR_CAM_PHASE` | 机身核心状态阶段字（Live View 低字节 `0x08`，菜单/回放低字节 `0x01`；`0x1020201` 代表陷入 `Err` 故障态） |
 | `0xC2351734` | `ADDR_P` | MIPU 主参数模板对象（`+0x360` 指向 `0x3a0c B` ISP LUT，`+0x364` 指向 `8 B` 附加数据） |
 | `0xC236BB9C` | `ADDR_EVF_Q0` | 原厂 EVF 是否正占用 `Q0`（**两帧之间空闲时会短暂为 `0`，不可单独作为失权判据**） |
 | `0xC236C488` | `OWNER_Q1` | `Q1` 原子互斥锁，提交 `tail_job` 前必须 CAS 抢锁 |
@@ -66,8 +66,8 @@
 | **`0`** | `0x8A600000..0xBD20E200` | `5,223,936` | `163` | RAW 主池；12-bit LE12 占 6 单元/帧；`RAW_COUNT = 25`（`24` 环槽 + `1` `A_copy`，自由槽位循环支持 100+ 帧） |
 | **`8`** | `0xEF56A800..0xF6BAE800` | `41,336,832` | `3` | `MIPU` 全图 `5568×3712 NV16` 输出（`FAST` 用 2 槽，移交时归还至 `2` 槽供 `TAIL_SLOTS = 2`） |
 | **`9`** | `0xF6BAE800..0xFE1F2800` | `41,336,832` | `3` | 原厂 `IIP` 输出池，与 `Pool 8` 物理无缝相邻，旁路 IIP 后合入 4-slot YC 环 |
-| **`16`** | `0xD4E00000..0xE55E8000` | `3,459,072` | `80` | JPEG 单段环形 FIFO（`70` 单元 = `230.9 MiB`）+ `2` 单元副路 staging 区 |
-| **`28`** | `0xEEE5A800..0xEF56A800` | `1,851,392` (`0x1c4000`) | `4` | LCD `720×480 NV12` 显存；单槽内布置 **3-Bank 三缓冲**（`bank0` 原厂、`bank1` 干净底图、`bank2` 闪框帧，每 bank `544 KiB`） |
+| **`16`** | `0xD4E00000..0xE55E8000` | `3,459,072` | `80` | JPEG 单段环形 FIFO（`70` 单元 = `230.9 MiB` / `242.1 MB`）+ `2` 单元副路 staging 区 |
+| **`28`** | `0xEEE5A800..0xEF56A800` | `1,851,392` (`0x1c4000`) | `4` | LCD `720×480 NV12` 显存；单槽内布置 **3-Bank 三缓冲**（`Bank 0/1` 干净画面乒乓双缓冲、`Bank 2` 专用 1-Vsync 闪框银行，每 bank `540 KiB` = `552,960 B`） |
 
 ---
 

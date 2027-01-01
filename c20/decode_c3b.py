@@ -34,7 +34,7 @@ def decode_file(path: Path) -> dict:
         if zlib.crc32(raw[:-4])!=v[-1]:raise ValueError("C2P2 CRC mismatch")
         keys="magic build batch point tick edge0 admitted jpeg closed returned oem_m_done writer_seen evf_valid hook_d_count evf_q0 sw_q0 hw0 peer q0_busy q1_busy early_evf evf_wait_enter evf_wait_exit evf_wait_rc evf_resume_enter evf_resume_exit evf_resume_ret evf_cfg_cnt evf_bypass1 evf_bypass2 pool16_status crc".split()
         d=dict(zip(keys,v),crc_ok=True,elapsed_ms=round(((v[4]-v[5])&0xffffffff)/48000,3))
-        if d['build'] in (0x26122847,0x26122850,0x26122851,0x26122852,0x26122853,0x26122854,0x26122855,0x26122856,0x26122857,0x26122858,0x26122859,0x26122860,0x26122862,0x26122863,0x26122864,0x26122865,0x26122866,0x26122867,0x26122868,0x26122869,0x2612286a,0x2612286b,0x2612286c,0x2612286d,0x2612286e,0x2612286f,0x26122871,0x26122872,0x26122873,0x26122874,0x26122876,0x26122877,0x26122878,0x26122879,0x2612287a,0x2612287b,0x2612287c,0x2612287d,0x2612287e,0x26123090):
+        if d['build'] >= 0x26122847:
             d['oem_errors']=d.pop('evf_bypass1')
             d['oem_bits']=d.pop('evf_bypass2')
         pv=d["pool16_status"]
@@ -81,10 +81,10 @@ def decode_file(path: Path) -> dict:
         names="point stage reason failed_index error_tick irq_count irq_tick tg_count g0_count contention request_lines request_b request_fine request_mode expected_b expected_fine sent_b adjustment_reason raw_lines raw_b raw_fine due witnessed tg_mask ctrl_mask cycle0 cycle1 period0 period1 ctrl0 ctrl1 queued notified end_mask checkpoint_tick evf_queue sw_queue hw0_busy peer_busy evf_calls evf_wait_ticks evf_reconfigured dropped period_ticks tolerance_ticks edge0 reserved missing_snapshots".split()
         assert len(names)==48
         diag=dict(zip(names,struct.unpack_from("<48I",raw,off5)))
-        if build in (0x26122211,0x261220a1,0x261220a2,0x261220a3,0x261220a4,0x261225c1,0x261225d1,0x261225d2,0x261226a1,0x261226b1,0x261226b2,0x261226c1,0x261226c2,0x261226d1,0x261226d2,0x261226e1,0x261226e2,0x261226e3,0x261226f1,0x261226f2,0x261226f3,0x261227a1,0x261227a2,0x261227a3,0x261227b1,0x261227c2,0x261227d3,0x261227e4,0x261227f5,0x261227f6,0x26122847,0x26122850,0x26122851,0x26122852,0x26122853,0x26122854,0x26122855,0x26122856,0x26122857,0x26122858,0x26122859,0x26122860,0x26122862,0x26122863,0x26122864,0x26122865,0x26122866,0x26122867,0x26122868,0x26122869,0x2612286a,0x2612286b,0x2612286c,0x2612286d,0x2612286e,0x2612286f,0x26122871,0x26122872,0x26122873,0x26122874,0x26122876,0x26122877,0x26122878,0x26122879,0x2612287a,0x2612287b,0x2612287c,0x2612287d,0x2612287e,0x26123090):
+        if build >= 0x261220a1:
             v=diag["missing_snapshots"]
             diag.update(missing_snapshots=v&255,evf_valid=(v>>8)&255,evf_peak=(v>>16)&255,evf_remaining=v>>24)
-        if build in (0x261220a3,0x261220a4,0x261225c1,0x261225d1,0x261225d2,0x261226a1,0x261226b1,0x261226b2,0x261226c1,0x261226c2,0x261226d1,0x261226d2,0x261226e1,0x261226e2,0x261226e3,0x261226f1,0x261226f2,0x261226f3,0x261227a1,0x261227a2,0x261227a3,0x261227b1,0x261227c2,0x261227d3,0x261227e4,0x261227f5,0x261227f6,0x26122847,0x26122850,0x26122851,0x26122852,0x26122853,0x26122854,0x26122855,0x26122856,0x26122857,0x26122858,0x26122859,0x26122860,0x26122862,0x26122863,0x26122864,0x26122865,0x26122866,0x26122867,0x26122868,0x26122869,0x2612286a,0x2612286b,0x2612286c,0x2612286d,0x2612286e,0x2612286f,0x26122871,0x26122872,0x26122873,0x26122874,0x26122876,0x26122877,0x26122878,0x26122879,0x2612287a,0x2612287b,0x2612287c,0x2612287d,0x2612287e,0x26123090):
+        if build >= 0x261220a3 and build != 0x26122211:
             diag["evf_update_success"]=diag.pop("evf_valid")
             diag["evf_observing"]=diag.pop("evf_remaining")
             diag["first_restore_commands_ok"]=diag.pop("evf_reconfigured")
