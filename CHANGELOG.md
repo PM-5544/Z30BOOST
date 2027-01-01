@@ -2,6 +2,13 @@
 
 这里按研究版本记录能力和限制；版本号对应实验构建，仓库不发布安装包。
 
+## 2026-12-30 · C20 v90–v97（5 秒 100 张 20 fps + 零漂移 16 Hz 闪框取景 + 菜单安全 + 极速写卡）
+
+- **突破 5 秒 / 100 张连续连拍 + 防原厂 `H+` 抢拍**：[`c20/stream/controller.h`](c20/stream/controller.h) 升级为 **Pool 0 自由槽位分配器（25 槽循环）** 与 `BURST_LIMIT = 104`；[`c20/patch.c`](c20/patch.c) 新增 `0x10222508`（`cap_is_cont`）与 `0x1045A7F8`（`ui_get_rel`）无调用钩子，实机 5 秒 100 张连拍实现 `cap_supp_hits = 7..15, new_photo = 0`（零抢拍、零 `Err`）。
+- **零漂移实时取景 + 高端机 ~16 Hz 原子闪框与倒进度条**：引入 **LFF（Latest-Frame-First）最新帧优先调度**，消除长连拍后段延迟漂移（`age_avg ≈ 183–188 ms`）；查明 IPU `0x0d` 14-bit stride 硬件上限（`≤ 16383`）修复 3×/4× 灰白画面；[`c20/preview/bridge.h`](c20/preview/bridge.h) 升级 **Pool 28 三缓冲（3-Bank）+ `IDMAC1`（`0.35 ms`）**，实现 1-Vsync（`16.7 ms`）四边同步闪白框与底部缓冲跑道倒进度条。
+- **根治拍后进菜单卡死自动重启 + 拍后写卡大幅提速**：引入 `in_live_view()`（`0xC181F6FC`）与非取景空闲门控，修复 `ST_FLUSHING` 期间进菜单/回放触发原厂 `EVF_RESUME` 与 LCD 显存冲突（实机 60/60 中段进菜单 & 50/50 极早期进菜单全绿 `ST_SAVED`）；启用 `TAIL_SLOTS = 2`（`SUSTAIN` 提速 **+52%** 至 ~9.5 fps）与 `MKDIR (0x102c8c27)` 按批次建目录（`sd_open` 降至 `5.4–6.4 ms`）。
+- **文档与开源合规全面完善**：补全 [电子快门解锁完整演进史（DSH / Codex / Antigravity）](docs/electronic-shutter.md)，更新全套 C20 开发手册至 `v97`，并在 [README.md](README.md)、[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) 与 [`licenses/Wonder-Lantern-Community-2.0.txt`](licenses/Wonder-Lantern-Community-2.0.txt) 完整落实 WLCL 2.0 及所有参考仓库的开源许可与致谢声明。
+
 ## 2026-12-29 · C20 v89（真 20 fps 全尺寸 JPEG + 原机级 720×480 双缓冲实时取景）
 
 - 新增 [`c20/`](c20/) 完整研究源码快照（`c20_vh89`，Build ID `0x2612287e`），包含双核 `MIPU pair=1` 旁路 `IIP op 0`、`tail_job` `Q1` 排空（`stock_live_post`）、`JPEG` 单遍反馈与 `Pool 16` 单段 68 单元 FIFO、`IPU 0x0d`（`2×` 跳行）+ `Pool 28` 硬件双缓冲翻页与粘性 `bank 0` 回退、有限 `IRQ-stall` 三点硬件交叉校验（`phase_witness.h`）以及去冗余 D-Cache 的 `a_copy` 优化（`72.65 ms → 25.24 ms`）。

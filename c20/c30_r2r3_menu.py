@@ -2,8 +2,8 @@
 import struct
 from z30_extensions.assembly import assemble, constant as c, invoke
 
-NAME = "C20 V89 L25"
-ROWS = ("C20 3s Burst", "Off / Reset")
+NAME = "C20 V97 L25"
+ROWS = ("C20 5s Burst", "Off / Reset")
 STATUS = (
     "Off",              # 0: ST_OFF
     "Ready:60F",    # 1: ST_ARMED
@@ -41,8 +41,8 @@ STATUS = (
 )
 
 I18N = {
-    NAME: ("C20 V89 预览", "C20 V89 預覽"),
-    ROWS[0]: ("开启:3秒60张", "開啟:3秒60張"),
+    NAME: ("C20 V97 旗舰", "C20 V97 旗艦"),
+    ROWS[0]: ("开启:5秒100张", "開啟:5秒100張"),
     ROWS[1]: ("关闭 / 停止", "關閉 / 停止"),
     "Off": ("已关闭", "已關閉"),
     "Ready:60F": ("已开启", "已開啟"),
@@ -98,6 +98,20 @@ def bridge(plan, f, base, entries, action, active_slot):
             )
             | 1
         )
+    ptrs2 = []
+    for name in ("jpg2_entry", "jpg2_worker"):
+        here = plan.address
+        ptrs2.append(
+            plan.alloc(
+                assemble(
+                    f"push {{r4,lr}};mov r4,r0;{invoke(f['bitrate_get'])}"
+                    f"mov r1,r4;{invoke(base + entries[name])}pop {{r4,pc}};",
+                    here,
+                    64,
+                )
+            )
+            | 1
+        )
     here = plan.address
     ipu_cb = (
         plan.alloc(
@@ -113,7 +127,7 @@ def bridge(plan, f, base, entries, action, active_slot):
         | 1
     )
     ipu_ctx = plan.alloc(bytes(0x880))
-    table = plan.alloc(struct.pack("<10I", *ptrs, ipu_cb, ipu_ctx))
+    table = plan.alloc(struct.pack("<12I", *ptrs, ipu_cb, ipu_ctx, *ptrs2))
     LAST_TABLE = table
     here = plan.address
     return plan.alloc(

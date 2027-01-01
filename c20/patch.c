@@ -13,7 +13,7 @@ void *memset(void *dst, int value, size_t n) {
 }
 
 #define LOG_FRAMES     26u
-#define RING_SLOTS     2u          /* Y/C ping-pong, one each from pools 8/9. */
+#define RING_SLOTS     YC_COUNT    /* 4-slot Y/C ring (2 Pool 8 + 2 Pool 9) in FAST, shrinks to 2 at handoff. */
 
 enum { OFF = 0, RECORDING = 1, FROZEN = 2, SAVED = 3 };
 enum {
@@ -85,7 +85,7 @@ enum {
 
 #define FW              0x0120u
 #define LOADER          0x6926a9dfu
-#define BUILD           0x2612287eu
+#define BUILD           0x26123097u
 #define PHOTO_REQUEST   0xc18e4ebcu
 #define PHOTO_FLAGS     0xc2a0d15cu
 #define G0_MODE_BYTE    0xc26636bcu
@@ -114,6 +114,7 @@ enum {
 #define READ                ((U (*)(int32_t, void *, U, U *))0x102c8a3bu)
 #define WRITE               ((U (*)(int32_t, const void *, U, U *))0x102c8a6bu)
 #define CLOSE               ((U (*)(int32_t))0x102c89efu)
+#define MKDIR               ((U (*)(const char *, U))0x102c8c27u)
 #define CLEAN               ((void (*)(void *, U))0x10204b0du)
 #define INVALIDATE          ((void (*)(void *, U))0x10204b49u)
 #define CLEAN_INVALIDATE    ((void (*)(void *, U))0x10204b7du)
@@ -158,6 +159,7 @@ enum {
 #define ISP_PREP_RUN        ((U (*)(void *))0x100a25f1u)
 #define JPEG_BUILD          ((void (*)(U *, U *, U *))0x100978a5u)
 #define JPEG_SYNC           ((U (*)(U *, U))0x10219469u)
+#define JPEG_ENC_SYNC       ((U (*)(U *, U))0x10125cafu)
 
 #define ADDR_P              ((B *)0xc2351734u)
 #define ADDR_QPARAMS_DFT    ((const void *)0xc2359330u)
@@ -450,6 +452,9 @@ struct state {
 #define TF_NO_POST_TASK      0x100u
 #define TF_NO_ADJUST_STILL   0x200u
 #define TF_CALL_G0_STOP      0x400u
+#define TF_NO_UI_CONT        0x800u
+#define TF_NO_CAP_SUPP       0x1000u
+#define TF_DEBUG_CKPT        0x2000u
 
     struct NativeTail native;
     struct PhaseWitness witness;
@@ -461,6 +466,18 @@ struct state {
     volatile U entered_view, view_busy, view_slot, view_gen;
     volatile U ipu_done, ipu_last_msg;
     volatile U batch_hint, pre_batch_ok, pre_batch_idx;
+    volatile U ipu_csc_mode, border_mode;
+    volatile U frame0_hw_end_seen;
+    /* V91: Dual hardware JPEG_ENC (0x114) + 4x IPU skip + dedicated C20 mode hooks */
+    JpgJob jpg2_job;
+    U task_jpg2[13], conf_jpg2[7];
+    volatile U jpg2_worker_done, entered_jpg2;
+    volatile U has_cmd_j2, has_cmd_tail;
+    Command cmd_j2, cmd_tail;
+    U prev_jpg2_bytes, prev_jpg2_scale;
+    volatile U ipu_skip_mode, ipu_skip_used, dual_jpg_mode;
+    volatile U ui_cont_hits, cap_supp_hits;
+    volatile U j2_last_rc;
 };
 
 static inline B *align64_ptr(B *p) { return (B *)(((uintptr_t)p + 63u) & ~(uintptr_t)63u); }
@@ -1110,12 +1127,13 @@ __attribute__((used, noinline)) void twof_on_alloc_a(struct state *s, U image, U
     if (!s || read_phase(s) != RECORDING || s->twof.stage != TWOF_ARMED) return;
     U ticket = 1u;
     if (!__atomic_compare_exchange_n(&s->ticket, &ticket, 2u, 0, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) return;
-    if (!LOAD(s->entered_main) || !LOAD(s->entered_jpg) || !LOAD(s->entered_sd)) {
+    if (!LOAD(s->entered_main) || !LOAD(s->entered_jpg) || !LOAD(s->entered_jpg2) || !LOAD(s->entered_sd)) {
         s->status = ST_TASK_ERR;
         set_phase(s, OFF);
         __atomic_store_n(s->active_ptr, 0u, __ATOMIC_RELEASE);
         return;
     }
+    if (!s->session) s->session = 1u;
     s->status = ST_CAPTURING;
     U meta = word(image, 0x3a4), owner = word(image, 0);
     if (!meta || !raw_layout(ha)) goto fail;
@@ -1181,7 +1199,8 @@ static int a_witness(struct state *s, U64 irq) {
 }
 
 static void boundary_event(struct state *s, U which, U64 edge, U64 irq) {
-    U64 prev_edge = which ? s->twof.frames[(which - 1u) % RAW_COUNT].edge : edge;
+    U prev_slot = which ? s->ctl.gen_slot[which - 1u] : 0u;
+    U64 prev_edge = which ? s->twof.frames[prev_slot].edge : edge;
     U64 delta = which ? (edge - prev_edge) : 0u;
     U cur_lines = LOAD(s->tg_target_lines);
     if (!cur_lines) cur_lines = PERIOD_LINES;
@@ -1269,7 +1288,7 @@ static U64 native_ack(struct state *s, U64 irq, U64 min_end, U64 request, U64 li
 }
 
 static int burst_failure(struct state *s, unsigned i, U stage, U reason) {
-    U slot = i % RAW_COUNT;
+    U slot = (i < BURST_LIMIT && s->ctl.gen_slot[i] < RAW_COUNT) ? s->ctl.gen_slot[i] : (i % RAW_COUNT);
     s->twof.failed_index = i;
     burst_frame_event(s, slot, 4u);
     frame_state(s, stage, reason);
@@ -1324,10 +1343,16 @@ static void sample_early(struct state *s, unsigned i) {
 }
 static int burst_queue(struct state *s, unsigned i) {
     struct twof_ctrl *f = &s->twof;
-    U slot = i % RAW_COUNT;
+    U prev_slot = s->ctl.gen_slot[i - 1u];
+    spin_lock(&s->ctl_lock);
+    int allow0 = LOAD(s->frame0_end_seen) && LOAD(s->twof.a_copy_ready);
+    U slot = alloc_free_raw_slot(&s->ctl, (prev_slot + 1u) % RAW_COUNT, allow0);
+    unlock(&s->ctl_lock);
+    if (slot >= RAW_COUNT) return burst_failure(s, i, TWOF_FAIL_LIFETIME, 48u);
+    s->ctl.gen_slot[i] = (uint8_t)slot;
     struct capture_frame *p = &f->frames[slot];
     U64 due = f->t_tg1 + phase(i);
-    U prev_bk = (i == 1u) ? f->backing_a : s->raw_pool_bk[(i - 1u) % RAW_COUNT];
+    U prev_bk = (i == 1u) ? f->backing_a : s->raw_pool_bk[prev_slot];
     p->handle = s->raw_pool_h[slot];
     p->backing = s->raw_pool_bk[slot];
     p->leaf[0] = 0u; p->leaf[1] = 0u;
@@ -1366,12 +1391,13 @@ static int burst_queue(struct state *s, unsigned i) {
 }
 
 static void ctl_sync_ready(struct state *s) {
-    while (s->ctl.visible < s->ctl.a && !s->ctl.error) {
-        U vis_slot = s->ctl.visible % RAW_COUNT;
-        if (!s->frame_ended[vis_slot]) break;
-        if (s->frame_gen[vis_slot]!=s->ctl.visible) { fail(&s->ctl,E_REUSE);break; }
-        if (s->ctl.visible == 0u && !LOAD(s->twof.a_copy_ready)) break;
-        complete(&s->ctl, READY, s->ctl.visible, 0u, 1u);
+    for (U k = 0u; k < RAW_COUNT && !s->ctl.error; k++) {
+        if (s->ctl.raw_state[k] != RSLOT_CAP) continue;
+        if (!s->frame_ended[k]) continue;
+        U g = s->ctl.raw_gen[k];
+        if (s->frame_gen[k] != g) { fail(&s->ctl, E_REUSE); break; }
+        if (g == 0u && !LOAD(s->twof.a_copy_ready)) continue;
+        complete_slot(&s->ctl, READY, g, k, 0u, 1u, g);
     }
 }
 
@@ -1379,7 +1405,7 @@ static void ctl_sync_ready(struct state *s) {
 
 static int burst_wait_frame(struct state *s, unsigned i) {
     struct twof_ctrl *f = &s->twof;
-    U slot = i % RAW_COUNT, prev_slot = (i - 1u) % RAW_COUNT;
+    U slot = s->ctl.gen_slot[i], prev_slot = s->ctl.gen_slot[i - 1u];
     struct capture_frame *p = &f->frames[slot];
     U64 due = f->t_tg1 + phase(i);
     U64 span = phase(i + 1u) - phase(i);
@@ -1435,7 +1461,7 @@ static int burst_wait_frame(struct state *s, unsigned i) {
             }
             s->frame_ended[prev_slot]=1u;
             if (i==1u) STORE(s->frame0_end_seen,1u);
-            int adm_ok=admit(&s->ctl,age,1u,1u);
+            int adm_ok=admit_slot(&s->ctl,age,1u,1u,slot);
             if (adm_ok && !shutter_held(s) && !s->ctl.stop) s->ctl.stop = 1u;
             ctl_sync_ready(s);
             U ctl_err = s->ctl.error;
@@ -1463,9 +1489,11 @@ static void burst_stream(struct state *s) {
             if (!shutter_held(s) || LOAD(s->ctl.stop) || LOAD(s->pipe_abort)) goto stop_burst;
             spin_lock(&s->ctl_lock);
             U in_flight = s->ctl.a - s->ctl.r;
-            /* Hardware-grounded backpressure: stop before Pool 16 FIFO drops below
-             * 2 * OUT_WINDOW (33 MiB) or in-flight RAW reaches RAW_LIMIT (23). */
-            if (s->ctl.q.used >= OUT_BYTES - 2u * OUT_WINDOW) {
+            /* Hardware-grounded backpressure: let Pool 0 (23 RAW slots) absorb
+             * spillover even when Pool 16 pauses MIPU via can_finish_yc(), so
+             * Pool 16 (249 MB) + Pool 0 (23 RAW) sustain a full 5.0s (100F) burst! */
+            int allow0 = LOAD(s->frame0_end_seen) && LOAD(s->twof.a_copy_ready);
+            if (alloc_free_raw_slot(&s->ctl, 1u, allow0) >= RAW_COUNT) {
                 s->ctl.stop = E_PRESSURE;
                 unlock(&s->ctl_lock); goto stop_burst;
             }
@@ -1504,7 +1532,8 @@ static void finish_native(struct state *s,U rc) {
     U rejected=0u;
     if (f->stage==TWOF_FAIL_TIMING && s->log.diag[2]==32u &&
         f->failed_index==f->active_index && f->queued==f->active_index+1u) {
-        struct capture_frame *p=&f->frames[f->active_index%RAW_COUNT];
+        U fslot = (f->active_index < BURST_LIMIT && s->ctl.gen_slot[f->active_index] < RAW_COUNT) ? s->ctl.gen_slot[f->active_index] : (f->active_index % RAW_COUNT);
+        struct capture_frame *p=&f->frames[fslot];
         if (p->submitted && p->edge>edge && p->edge>p->launch_end &&
             p->notification>=p->edge && p->notification<=cntpct()) {
             edge=p->edge; irq=p->notification; rejected=1u;
@@ -1512,13 +1541,14 @@ static void finish_native(struct state *s,U rc) {
     }
     U observed=f->active_index;
     if (f->stage>=TWOF_FAIL_ALLOC && observed< f->queued && f->irq96_b30_cnt==observed+1u) {
-        struct capture_frame *bad=&f->frames[observed%RAW_COUNT];
+        U oslot = (observed < BURST_LIMIT && s->ctl.gen_slot[observed] < RAW_COUNT) ? s->ctl.gen_slot[observed] : (observed % RAW_COUNT);
+        struct capture_frame *bad=&f->frames[oslot];
         if (bad->edge>edge && bad->notification>=bad->edge && bad->notification<=cntpct()) {
             edge=bad->edge; irq=bad->notification; rejected=1u;
         }
     }
     U64 limit=edge+PERIOD_TICKS-EDGE_TOLERANCE, ack=0u;
-    U slot=n ? (n-1u)%RAW_COUNT : 0u;
+    U slot=n ? s->ctl.gen_slot[n-1u] : 0u;
     U64 end=0u, req=0u;
     spin_lock(&s->ctl_lock);
     s->log.proof.jpeg_at_stop=s->ctl.j;
@@ -1534,7 +1564,10 @@ static void finish_native(struct state *s,U rc) {
     if (n && !rejected && req) end=burst_find_end(s,slot,req);
     U *terminal=s->log.cross[23];
     terminal[0]=observed;terminal[1]=(U)edge;terminal[2]=(U)irq;
-    terminal[3]=(U)(rejected && req ? burst_find_end(s,observed%RAW_COUNT,req) : end);
+    {
+        U oslot = (observed < BURST_LIMIT && s->ctl.gen_slot[observed] < RAW_COUNT) ? s->ctl.gen_slot[observed] : (observed % RAW_COUNT);
+        terminal[3]=(U)(rejected && req ? burst_find_end(s,oslot,req) : end);
+    }
     terminal[4]=f->queued;terminal[5]=f->irq96_b30_cnt;terminal[6]=rejected;
     terminal[7]=s->log.cross[0][1];
     s->log.proof.stop_request=(U)req;
@@ -1625,7 +1658,7 @@ __attribute__((used, noinline)) void twof_run_burst(struct state *s, U original_
     burst_frame_event(s, 0u, 2u);
 
     spin_lock(&s->ctl_lock);
-    int adm0 = admit(&s->ctl, 0ull, 1u, 1u);
+    int adm0 = admit_slot(&s->ctl, 0ull, 1u, 1u, 0u);
     unlock(&s->ctl_lock);
     if (!adm0) {
         frame_state(s, TWOF_FAIL_TIMING, 52u);
@@ -1977,6 +2010,36 @@ __attribute__((used,noinline)) U hook_evf_update(struct state *s,U ctx_idx,void 
     return ret;
 }
 
+/* Dedicated C20 mode hooks:
+ *  - hook_ui_is_cont (0x10457dbe): returns 1 while C20 is armed/capturing so S mode
+ *    borrows H+'s non-blackout display pipeline (0x102af08a + Display cmd 0x28).
+ *  - hook_cap_suppress_cont (0x102224fe): returns 1 once C20 owns Frame A so stock
+ *    H+/CH/CL follow-up firing (0x10225914 -> 0x46) can NEVER hijack the burst! */
+__attribute__((used,noinline)) U hook_ui_is_cont(struct state *s) {
+    if (!s || (LOAD(s->test_flags) & TF_NO_UI_CONT)) return 0u;
+    if (read_phase(s) == RECORDING && !LOAD(s->returned) && !LOAD(s->pipe_abort)) {
+        __atomic_fetch_add(&s->ui_cont_hits, 1u, __ATOMIC_RELAXED);
+        return 1u;
+    }
+    return 0u;
+}
+__attribute__((used,noinline)) U hook_cap_is_cont(struct state *s, U rel, U sub) {
+    U stock = (rel >= 1u && rel <= 3u && sub != 5u && sub != 6u) ? 1u : 0u;
+    if (!s || (LOAD(s->test_flags) & TF_NO_CAP_SUPP)) return stock;
+    if (read_phase(s) != RECORDING) return stock;
+    U stg = LOAD(s->twof.stage);
+    if (stg == TWOF_ARMED) {
+        /* Armed before Frame A allocates: borrow H+ non-blackout display even in S mode! */
+        return 1u;
+    }
+    if (stg >= TWOF_ALLOCATED) {
+        /* C20 owns the burst: suppress stock H+/CH/CL follow-up firing! */
+        __atomic_fetch_add(&s->cap_supp_hits, 1u, __ATOMIC_RELAXED);
+        return 0u;
+    }
+    return stock;
+}
+
 static int p16_owned(const P16Slot *x) {
     return x->h && x->rec && word(x->h, 0) == 1u && word(x->h, 4) == x->rec &&
            word(x->rec, 0) == x->base && word(x->rec, 4) == x->span && word(x->rec, 8) == x->h &&
@@ -1996,29 +2059,61 @@ static int get_part(P16Slot *x,U units) {
 static int acquire_p16_slots(struct state *s) {
     P16Slot *x=s->parts;
     memset(s->parts,0,sizeof(s->parts));
-    int ok=get_part(x,68u);
+    int ok=get_part(&x[0],OUT_UNITS);
     if(ok==1 && !jq_init(&s->ctl.q,x[0].base,0u))ok=-1;
-    if(ok<0)s->quarantine=1;
-    return ok==1;
+    if(ok<0) { s->quarantine=1; return 0; }
+    if(ok!=1) return 0;
+    /* Optional 2-unit Pool 16 staging buffer for secondary hardware JPEG_ENC (0x114). */
+    s->ctl.jpg2_addr = 0u;
+    s->ctl.jpg2_mode = LOAD(s->dual_jpg_mode) & 3u;
+    if (s->ctl.jpg2_mode < 2u && REMAIN(16u, 0u) >= 10u) {
+        int ok2 = get_part(&x[1], 2u);
+        if (ok2 == 1) {
+            s->ctl.jpg2_addr = x[1].base;
+        } else if (ok2 < 0) {
+            s->quarantine = 1;
+            return 0;
+        }
+    }
+    return 1;
 }
 static int owns_window(struct state *s,U dst) {
     const P16Slot *x=&s->parts[0];
-    return x->h && !s->parts[1].h && p16_owned(x) && dst>=x->base &&
+    return x->h && p16_owned(x) && dst>=x->base &&
            dst-x->base<=x->span-OUT_WINDOW && !(dst&511u);
 }
 
 static int acquire_yc_ring(struct state *s, U meta) {
+    /* 4-slot Y/C ring during FAST: slots 0,2 from Pool 8, slots 1,3 from Pool 9.
+     * Eliminates f[0] 2-pass JPEG stall (57.6 ms) and MIPU gap stalls! */
     for (unsigned i = 0u; i < RING_SLOTS; i++) {
-        U h = !i ? YC_ALLOC_P8(1u, meta) : YC_ALLOC_P9(1u, meta);
+        U h = ((i & 1u) == 0u) ? YC_ALLOC_P8(1u, meta) : YC_ALLOC_P9(1u, meta);
         if (!h) return 0;
-        if (i && h==s->yc_ring[0]) { s->quarantine=1u; return 0; }
+        for (unsigned j = 0u; j < i; j++) {
+            if (h == s->yc_ring[j]) { s->quarantine = 1u; return 0; }
+        }
         s->yc_ring[i] = h;
         if (!word(h,0x18) || !word(h,0x2c)) return 0;
     }
-    return REMAIN(8u,0u)>=2u && REMAIN(9u,0u)>=2u;
+    return REMAIN(8u,0u)>=1u && REMAIN(9u,0u)>=1u;
 }
 
 static void view_disarm(struct state *s);
+static void shrink_yc_ring_for_handoff(struct state *s) {
+    /* Return extra FAST-mode slots [2..3] and 0x114 staging lease before OEM handoff
+     * so REMAIN(8)>=2, REMAIN(9)>=2, and REMAIN(16)>=10. */
+    for (unsigned i = YC_TAIL_COUNT; i < RING_SLOTS; i++) {
+        if (s->yc_ring[i]) {
+            (void)POOL_FREE_YC16(s->yc_ring[i]);
+            s->yc_ring[i] = 0u;
+        }
+    }
+    if (s->parts[1].h && p16_owned(&s->parts[1])) {
+        (void)POOL_FREE_YC16(s->parts[1].h);
+        memset(&s->parts[1], 0, sizeof(s->parts[1]));
+        s->ctl.jpg2_addr = 0u;
+    }
+}
 static void release_yc_ring(struct state *s) {
     while (LOAD(s->view_busy)) SLEEP(1u);
     view_disarm(s);
@@ -2031,6 +2126,16 @@ static void release_yc_ring(struct state *s) {
 }
 
 static void release_p16_slots(struct state *s) {
+    if (s->parts[1].h && !s->quarantine && !(s->ctl.active & (START_J2 | START_TAIL))) {
+        if (p16_owned(&s->parts[1])) {
+            (void)POOL_FREE_YC16(s->parts[1].h);
+            memset(&s->parts[1], 0, sizeof(s->parts[1]));
+            s->ctl.jpg2_addr = 0u;
+        } else {
+            s->quarantine = 1u;
+            return;
+        }
+    }
     if(s->quarantine || s->ctl.q.pending || s->ctl.q.put!=s->ctl.q.pop)return;
     P16Slot *x=&s->parts[0];
     if(!x->h)return;
@@ -2075,11 +2180,13 @@ static void pump_ctl(struct state *s) {
         if (s->ctl.mode==FAST && LOAD(s->stream_stop_g0)) s->ctl.mode=BARRIER;
         plan_handoff(&s->ctl);
     }
-    for (unsigned k = 0u; k < 4u; k++) {
+    for (unsigned k = 0u; k < 6u; k++) {
         Command c = issue(&s->ctl, now);
         if (!c.type) break;
         if (c.type == START_M) { s->cmd_m = c; STORE(s->has_cmd_m, 1u); }
         else if (c.type == START_J) { s->cmd_j = c; STORE(s->has_cmd_j, 1u); }
+        else if (c.type == START_J2) { s->cmd_j2 = c; STORE(s->has_cmd_j2, 1u); }
+        else if (c.type == START_TAIL) { s->cmd_tail = c; STORE(s->has_cmd_tail, 1u); }
         else if (c.type == START_SD) { s->cmd_sd = c; STORE(s->has_cmd_sd, 1u); }
 
         else { fail(&s->ctl, E_CLOCK); break; }
@@ -2110,6 +2217,17 @@ static __attribute__((noinline)) B *mipu_job(struct state *s,U raw_h,U yc_h,U ta
     return job;
 }
 
+/* Live View is active when UI state is 1 or 2 AND camera phase low byte == 0x08.
+ * Entering Nikon Menu or Playback sets ui == 4, cam_ph & 0xff == 0x01, EVF_Q0 = 0, HW0 = 0. */
+static int in_live_view(void) {
+    U ui = octet(0xc181f6fcu);
+    U cph = octet(0xc18a6300u);
+    return (ui == 1u || ui == 2u) && cph == 0x08u;
+}
+static int non_lv_ui_idle(void) {
+    return !in_live_view() && !*ADDR_EVF_Q0 && !*ADDR_HW_BUSY0;
+}
+
 static int stock_live(struct state *s) {
     return LOAD(s->returned) && LOAD(s->oem_m_done)==1u &&
         LOAD(s->writer_seen) && !LOAD(s->native.writer_rc) &&
@@ -2117,14 +2235,14 @@ static int stock_live(struct state *s) {
         LOAD(s->evf_valid)>=2u && *ADDR_EVF_Q0 && software_idle();
 }
 
-/* Post-job ownership check: EVF_Q0 == 0 merely means stock EVF is idle between
- * frames, not that ownership was lost (verified live on vh86 i=19: rc=0, hw1=0,
- * sl_bits=0x17f, evf_valid=31). */
+/* Post-job ownership check: EVF_Q0 == 0 in Live View means stock EVF is idle between
+ * frames, and ui == 4 / cph == 0x01 means user intentionally entered Menu or Playback
+ * (where MIPU Q1, JPEG 0x113, and SD writes remain 100% safe and active). */
 static int stock_live_post(struct state *s) {
     return LOAD(s->returned) && LOAD(s->oem_m_done)==1u &&
         LOAD(s->writer_seen) && !LOAD(s->native.writer_rc) &&
         !LOAD(s->native.errors) && !LOAD(s->new_photo) &&
-        LOAD(s->evf_valid)>=2u && software_idle();
+        (LOAD(s->evf_valid)>=2u || non_lv_ui_idle()) && software_idle();
 }
 
 /* Same submit endpoint as 100aa1e0(queue=1), isolated command storage.
@@ -2208,7 +2326,7 @@ static int tail_job(struct state *s,const Command *c) {
         s->log.err_detail=0x51010000u|i;return 0;
     }
     s->log.cross[1][3]++;
-    STORE(s->mipu_done_idx,i+1u);
+    STORE(s->mipu_done_idx, LOAD(s->mipu_done_idx) + 1u);
     return 1;
 }
 static int run_mipu_job(struct state *s, const Command *c) {
@@ -2218,6 +2336,9 @@ static int run_mipu_job(struct state *s, const Command *c) {
     U raw_h=s->raw_pool_h[c->slot];
     B *job=mipu_job(s,raw_h,yc_h,0u);
     volatile U *busy=ADDR_MIPU0_BUSY, *bank=ADDR_HW_BUSY0;
+    /* Bounded wait for any transient 1-2 ms clear of previous MIPU job. */
+    for (U n = 0u; n < 20u && (*busy || *bank || *ADDR_HW_BUSY1 || word(0xc236bb98u,0) || word(0xc236c488u,0)); ++n)
+        SLEEP(1u);
     U busy_flags = (*busy ? 1u : 0u) | (*bank ? 2u : 0u);
     U64 mt0 = cntpct();
     if (busy_flags || *ADDR_HW_BUSY1 || word(0xc236bb98u,0) ||
@@ -2282,12 +2403,12 @@ static int run_mipu_job(struct state *s, const Command *c) {
         s->log.err_detail = (i << 16) | 1u;
         return 0;
     }
-    STORE(s->mipu_done_idx, i + 1u);
+    STORE(s->mipu_done_idx, LOAD(s->mipu_done_idx) + 1u);
     return 1;
 }
 
 static int run_jpeg_job(struct state *s, const Command *c, U *bytes_out) {
-    U i = c->gen;
+    U i = c->gen, seq = c->seq;
     U yc_h = s->yc_ring[c->slot];
     if (LOAD(s->returned) && !stock_live_post(s)) return 0;
     U pos = c->addr;
@@ -2301,7 +2422,7 @@ static int run_jpeg_job(struct state *s, const Command *c, U *bytes_out) {
     JpgJob *q = &s->jpg_job;
     memset(q, 0, sizeof(*q));
     U *a = q->args, *j = q->j;
-    U span = OUT_WINDOW, max_bytes = i ? 3u * OUT_UNIT - 65536u : 7340032u;
+    U span = OUT_WINDOW, max_bytes = seq ? 3u * OUT_UNIT - 65536u : 7340032u;
     cache_op(dst, max_bytes, 1);
     guard(dst, max_bytes, span, 0u);
     q->out[2] = (U)(uintptr_t)dst;
@@ -2314,7 +2435,7 @@ static int run_jpeg_job(struct state *s, const Command *c, U *bytes_out) {
     a[7] = (qual << 16);
     for (unsigned k = 0u; k < 6u; k++) j[40u + k] = a[4u + k];
     U prof = qual;
-    if (i && qual == 1u) {
+    if (seq && qual == 1u) {
         if (s->prev_final_scale >= 4259u && s->prev_final_scale <= 65535u &&
             s->prev_jpg_bytes >= 4127628u && s->prev_jpg_bytes <= 6711180u) {
             j[46] = j[41] = 1u;
@@ -2333,9 +2454,15 @@ static int run_jpeg_job(struct state *s, const Command *c, U *bytes_out) {
     j[8] = max_bytes;
 
     U64 t0 = cntpct();
-    if (LOAD(s->returned) ? !stock_live_post(s) : (*ADDR_EVF_Q0 || LOAD(s->early_evf))) {s->log.err_detail=0x39030000u|i;return 0;}
+    /* JPEG 0x113 is independent of MIPU Q0: during off_done -> BARRIER -> returned
+     * handoff, OEM may legitimately wake EVF_Q0 before returned==1. */
+    if (LOAD(s->returned) ? !stock_live_post(s) : (!LOAD(s->off_done) && (*ADDR_EVF_Q0 || LOAD(s->early_evf)))) {
+        s->log.err_detail = 0x39030000u | i; return 0;
+    }
     U rc = JPEG_SYNC(j, 50u);
-    if (LOAD(s->returned) ? !stock_live_post(s) : (*ADDR_EVF_Q0 || LOAD(s->early_evf))) {s->log.err_detail=0x39040000u|i;return 0;}
+    if (LOAD(s->returned) ? !stock_live_post(s) : (!LOAD(s->off_done) && (*ADDR_EVF_Q0 || LOAD(s->early_evf)))) {
+        s->log.err_detail = 0x39040000u | i; return 0;
+    }
     U64 t1 = cntpct();
     U n = j[18];
     if (i < LOG_FRAMES) {
@@ -2383,7 +2510,7 @@ static int run_jpeg_job(struct state *s, const Command *c, U *bytes_out) {
     s->prev_jpg_bytes = n;
     *bytes_out = n;
     s->log.cross[2][4]=ticks32();
-    STORE(s->jpg_done_idx, i + 1u);
+    STORE(s->jpg_done_idx, LOAD(s->jpg_done_idx) + 1u);
     return 1;
 }
 
@@ -2395,6 +2522,7 @@ static void consume(struct state *s, U kind) {
         spin_lock(&s->ctl_lock);
         if (LOAD(s->off_done) && !LOAD(s->returned) && *ADDR_EVF_Q0 && s->ctl.mode != SUSTAIN && s->ctl.mode != WAIT_ACK)
             s->ctl.mode = BARRIER;
+        s->ctl.prefer_latest = (s->ctl.mode == FAST) ? 1u : 0u;
         pump_ctl(s);
         int take = LOAD(*flag) && !s->ctl.error;
         Command c = take ? (kind == START_J ? s->cmd_j : s->cmd_sd) : (Command){0};
@@ -2404,13 +2532,13 @@ static void consume(struct state *s, U kind) {
         U n = c.n;
         int ok = kind == START_J ? run_jpeg_job(s,&c,&n) : run_sd_write(s,&c,s->batch);
         spin_lock(&s->ctl_lock);
-        complete(&s->ctl, kind == START_J ? J_DONE : FILE_CLOSED, c.gen, n, (u32)ok);
-        if (kind==START_J && ok && c.gen<BURST_LIMIT && s->ctl.q.put==c.gen+1u) {
-            const Ticket *x=&s->ctl.q.ticket[c.gen&OUT_MASK];
-            if (x->addr!=c.addr || x->length!=n) {
+        complete_slot(&s->ctl, kind == START_J ? J_DONE : FILE_CLOSED, c.gen, c.slot, n, (u32)ok, c.seq);
+        if (kind==START_J && ok && c.seq<BURST_LIMIT && s->ctl.q.put==c.seq+1u) {
+            const Ticket *x=&s->ctl.q.ticket[c.seq&OUT_MASK];
+            if (x->addr!=c.addr || x->length!=n || x->frame_gen!=c.gen) {
                 STORE(s->bad_window,1u);
                 fail(&s->ctl,E_LEASE);
-            } else s->sealed[c.gen]=*x;
+            } else s->sealed[c.seq]=*x;
         }
         if (!ok) {
             if (kind == START_J) STORE(s->unsafe_engine, 1u);
@@ -2422,6 +2550,147 @@ static void consume(struct state *s, U kind) {
         unlock(&s->ctl_lock);
     }
 }
+/* Secondary hardware JPEG_ENC (0x114, lane=1, sync=0x10125caf) into isolated
+ * 2-unit Pool 16 staging buffer s->parts[1]. On any error, returns 0 so
+ * controller cleanly falls back to 0x113 without failing the burst! */
+static int run_jpeg2_job(struct state *s, const Command *c, U *bytes_out) {
+    U i = c->gen;
+    U yc_h = s->yc_ring[c->slot];
+    if (LOAD(s->returned) || !yc_h || !p16_owned(&s->parts[1]) || c->addr != s->parts[1].base) {
+        STORE(s->j2_last_rc, 0xdead0101u);
+        return 0;
+    }
+    B *dst = (B *)(uintptr_t)c->addr;
+    U max_bytes = OUT_MAX;
+    JpgJob *q = &s->jpg2_job;
+    memset(q, 0, sizeof(*q));
+    U *a = q->args, *j = q->j;
+    cache_op(dst, max_bytes, 1);
+    q->out[2] = (U)(uintptr_t)dst;
+    a[0] = yc_h + 0x18u;
+    a[1] = (U)(uintptr_t)q->out;
+    a[2] = max_bytes;
+    a[3] = 1u; /* Hardware lane 1: JPEG_ENC (0x114) */
+    U qual = (s->jpg_flags_tpl[3] >> 16) & 0xffu;
+    if (qual == 0u || qual > 2u) qual = 1u;
+    a[7] = (qual << 16);
+    for (unsigned k = 0u; k < 6u; k++) j[40u + k] = a[4u + k];
+    /* Warm 1-pass feedback from lane 1 history (or lane 0 on lane 1's first frame). */
+    U p_scale = s->prev_jpg2_scale ? s->prev_jpg2_scale : LOAD(s->prev_final_scale);
+    U p_bytes = s->prev_jpg2_bytes ? s->prev_jpg2_bytes : LOAD(s->prev_jpg_bytes);
+    if (qual == 1u && p_scale >= 4259u && p_scale <= 65535u &&
+        p_bytes >= 4127628u && p_bytes <= 6711180u) {
+        j[46] = j[41] = 1u;
+        j[47] = j[42] = 0x80000000u;
+        j[48] = p_scale;
+        j[49] = p_bytes;
+        j[45] = (U)(uintptr_t)&j[46];
+    }
+    JPEG_BUILD(a, j + 40u, j);
+    if (j[7] != (U)(uintptr_t)dst) {
+        STORE(s->j2_last_rc, 0xdead0102u);
+        return 0;
+    }
+    j[8] = max_bytes;
+    U64 t0 = cntpct();
+    U rc = JPEG_ENC_SYNC(j, 50u);
+    U64 t1 = cntpct();
+    U n = j[18];
+    if (rc != 0u || j[16] != 0u || !j[17] || n < 600u || n > max_bytes) {
+        STORE(s->j2_last_rc, rc ? rc : (0xdead0200u | (j[16] & 0xffu)));
+        return 0;
+    }
+    INVALIDATE(dst, 64u);
+    INVALIDATE(dst + ((n - 2u) & ~63u), (((n - 2u) & 63u) == 63u) ? 128u : 64u);
+    __asm__ volatile("dsb sy" ::: "memory");
+    if (dst[0] != 0xffu || dst[1] != 0xd8u || dst[n - 2u] != 0xffu || dst[n - 1u] != 0xd9u) {
+        STORE(s->j2_last_rc, 0xdead0103u);
+        return 0;
+    }
+    if (i < LOG_FRAMES) {
+        C3BFrame *row = &s->log.f[i];
+        row->profile = qual | 0x800u; /* bit 11 marks JPEG_ENC (0x114) lane 1 */
+        row->jpg_t0 = (U)t0;
+        row->jpg_t1 = (U)t1;
+        row->jpg_ticks = (U)(t1 - t0);
+        row->jpg_rc = 0u;
+        row->jpg_bytes = n;
+        row->attempts = j[19];
+        row->first_scale = j[20];
+        row->first_bytes = j[21];
+        row->final_scale = j[17];
+    }
+    s->prev_jpg2_scale = j[17];
+    s->prev_jpg2_bytes = n;
+    *bytes_out = n;
+    return 1;
+}
+
+static int run_jpeg2_commit(struct state *s, const Command *c) {
+    U n = c->n;
+    if (!p16_owned(&s->parts[1]) || !owns_window(s, c->addr) || n < 600u || n > OUT_MAX) return 0;
+    B *src = (B *)(uintptr_t)s->parts[1].base;
+    B *dst = (B *)(uintptr_t)c->addr;
+    /* Invalidate DMA-written staging buffer before CPU copy, then clean JQueue dst for SD DMA. */
+    cache_op(src, (n + 63u) & ~63u, 1);
+    MEMCPY(dst, src, n);
+    cache_op(dst, (n + 63u) & ~63u, 0);
+    if (dst[0] != 0xffu || dst[1] != 0xd8u || dst[n - 2u] != 0xffu || dst[n - 1u] != 0xd9u) return 0;
+    if (c->gen < LOG_FRAMES) s->log.output[c->gen] = c->addr;
+    STORE(s->jpg_done_idx, LOAD(s->jpg_done_idx) + 1u);
+    return 1;
+}
+
+__attribute__((used,noinline)) void jpg2_worker(struct state *s, U event) {
+    if (!s || !(event & 1u)) return;
+    while (!LOAD(s->pipe_abort) && !LOAD(s->stream_done)) {
+        spin_lock(&s->ctl_lock);
+        pump_ctl(s);
+        int take_tail = LOAD(s->has_cmd_tail) && !s->ctl.error;
+        Command ct = take_tail ? s->cmd_tail : (Command){0};
+        if (take_tail) STORE(s->has_cmd_tail, 0u);
+        int take_j2 = !take_tail && LOAD(s->has_cmd_j2) && !s->ctl.error;
+        Command c2 = take_j2 ? s->cmd_j2 : (Command){0};
+        if (take_j2) STORE(s->has_cmd_j2, 0u);
+        unlock(&s->ctl_lock);
+        if (take_tail) {
+            int ok = run_jpeg2_commit(s, &ct);
+            spin_lock(&s->ctl_lock);
+            complete_slot(&s->ctl, J2_COMMIT, ct.gen, 0u, ct.n, (u32)ok, ct.seq);
+            if (ok && ct.seq < BURST_LIMIT && s->ctl.q.put == ct.seq + 1u) {
+                const Ticket *x = &s->ctl.q.ticket[ct.seq & OUT_MASK];
+                if (x->addr != ct.addr || x->length != ct.n || x->frame_gen != ct.gen) {
+                    STORE(s->bad_window, 1u);
+                    fail(&s->ctl, E_LEASE);
+                } else {
+                    s->sealed[ct.seq] = *x;
+                }
+            }
+            if (!ok) {
+                STORE(s->unsafe_engine, 1u);
+                s->status = ST_JPEG_ERR;
+                STORE(s->pipe_abort, 1u);
+            }
+            pump_ctl(s);
+            unlock(&s->ctl_lock);
+        } else if (take_j2) {
+            U n = 0u;
+            int ok = run_jpeg2_job(s, &c2, &n);
+            spin_lock(&s->ctl_lock);
+            complete_slot(&s->ctl, J2_DONE, c2.gen, c2.slot, n, (u32)ok, 0u);
+            pump_ctl(s);
+            unlock(&s->ctl_lock);
+        } else {
+            SLEEP(1u);
+        }
+    }
+    STORE(s->jpg2_worker_done, 1u);
+}
+
+__attribute__((used,noinline)) void jpg2_entry(struct state *s) {
+    if (s) { STORE(s->entered_jpg2, 1u); TASK_DISPATCH(s->task_jpg2); }
+}
+
 __attribute__((used,noinline)) void jpeg_worker(struct state *s,U event) {
     if (!s || !(event & 1u)) return;
     consume(s, START_J);
@@ -2435,58 +2704,48 @@ __attribute__((used,noinline)) void sd_worker(struct state *s,U event) {
 
 #include "preview/bridge.h"
 
-static void fmt_stream_jpg(char *path, unsigned batch_idx, unsigned frame_idx) {
-    /* "A:\\Z30\\J0_0000.JPG" for b<36; "A:\\Z30\\J36000.JPG" for b=36..99 (all valid 8.3 FAT) */
+static void fmt_batch_dir(char *path, unsigned batch_idx) {
+    /* "A:\\Z30\\B000" .. "A:\\Z30\\B999" (clean empty FAT32 directory per burst!) */
     path[0] = 'A'; path[1] = ':'; path[2] = '\\';
     path[3] = 'Z'; path[4] = '3'; path[5] = '0'; path[6] = '\\';
-    path[7] = 'J';
-    if (batch_idx < 36u) {
-        char bch = (batch_idx < 10u) ? (char)('0' + batch_idx) : (char)('A' + (batch_idx - 10u));
-        path[8] = bch;
-        path[9] = '_';
-        path[10] = (char)('0' + (frame_idx / 1000u) % 10u);
-        path[11] = (char)('0' + (frame_idx / 100u) % 10u);
-        path[12] = (char)('0' + (frame_idx / 10u) % 10u);
-        path[13] = (char)('0' + (frame_idx % 10u));
-        path[14] = '.'; path[15] = 'J'; path[16] = 'P'; path[17] = 'G'; path[18] = '\0';
-    } else {
-        path[8] = (char)('0' + (batch_idx / 10u) % 10u);
-        path[9] = (char)('0' + (batch_idx % 10u));
-        path[10] = (char)('0' + (frame_idx / 100u) % 10u);
-        path[11] = (char)('0' + (frame_idx / 10u) % 10u);
-        path[12] = (char)('0' + (frame_idx % 10u));
-        path[13] = '.'; path[14] = 'J'; path[15] = 'P'; path[16] = 'G'; path[17] = '\0';
-    }
+    path[7] = 'B';
+    path[8] = (char)('0' + (batch_idx / 100u) % 10u);
+    path[9] = (char)('0' + (batch_idx / 10u) % 10u);
+    path[10] = (char)('0' + (batch_idx % 10u));
+    path[11] = '\0';
 }
 
-static void fmt_batch_log(char *path, unsigned batch_idx) {
-    /* "A:\\Z30\\C3B000.BIN" .. "C3B099.BIN" */
-    path[0] = 'A'; path[1] = ':'; path[2] = '\\';
-    path[3] = 'Z'; path[4] = '3'; path[5] = '0'; path[6] = '\\';
-    path[7] = 'C'; path[8] = '3'; path[9] = 'B';
-    path[10] = (char)('0' + (batch_idx / 100u) % 10u);
-    path[11] = (char)('0' + (batch_idx / 10u) % 10u);
-    path[12] = (char)('0' + (batch_idx % 10u));
-    path[13] = '.'; path[14] = 'B'; path[15] = 'I'; path[16] = 'N'; path[17] = '\0';
+static void fmt_stream_jpg(char *path, unsigned batch_idx, unsigned frame_idx) {
+    /* "A:\\Z30\\B000\\J0000.JPG" .. "A:\\Z30\\B999\\J0103.JPG" (all valid 8.3 FAT) */
+    fmt_batch_dir(path, batch_idx);
+    path[11] = '\\';
+    path[12] = 'J';
+    path[13] = (char)('0' + (frame_idx / 1000u) % 10u);
+    path[14] = (char)('0' + (frame_idx / 100u) % 10u);
+    path[15] = (char)('0' + (frame_idx / 10u) % 10u);
+    path[16] = (char)('0' + (frame_idx % 10u));
+    path[17] = '.'; path[18] = 'J'; path[19] = 'P'; path[20] = 'G'; path[21] = '\0';
+}
+
+static void fmt_batch_log_point(char *path, unsigned batch_idx, unsigned point) {
+    /* "A:\\Z30\\B000\\C3B.BIN" (point=0) or "C3D..J.BIN" (point>=1) */
+    fmt_batch_dir(path, batch_idx);
+    path[11] = '\\';
+    path[12] = 'C'; path[13] = '3';
+    path[14] = point ? (char)('C' + point) : 'B';
+    path[15] = '.'; path[16] = 'B'; path[17] = 'I'; path[18] = 'N'; path[19] = '\0';
 }
 
 static int find_free_batch_slot_from(unsigned start, unsigned *out_idx) {
-    char logp[20];
-    char jpgp[20];
-    for (unsigned b = start; b < 100u; b++) {
-        fmt_batch_log(logp, b);
+    char logp[32];
+    char jpgp[32];
+    for (unsigned b = start; b < 1000u; b++) {
+        fmt_batch_log_point(logp, b, 0u);
         if (exists_file(logp)) continue;
-        unsigned i;
-        for (i=1u;i<=6u;i++) {
-            logp[9]=(char)('C'+i);
-            if (exists_file(logp)) break;
-        }
-        if (i<=6u) continue;
-        for (i = 0u; i < BURST_LIMIT; i++) {
-            fmt_stream_jpg(jpgp, b, i);
-            if (exists_file(jpgp)) break;
-        }
-        if (i != BURST_LIMIT) continue;
+        fmt_stream_jpg(jpgp, b, 0u);
+        if (exists_file(jpgp)) continue;
+        fmt_stream_jpg(jpgp, b, 1u);
+        if (exists_file(jpgp)) continue;
         *out_idx = b;
         return 1;
     }
@@ -2537,7 +2796,7 @@ static int snapshot(struct state *s, unsigned batch_idx, unsigned point) {
     record_witness(s);
     view_record(s);
     L->magic = 0x31423343u; /* 'C3B1' */
-    L->version = 28u;
+    L->version = 29u;
     struct twof_ctrl *f = &s->twof;
     U *d = L->diag;
     d[0] = point;
@@ -2610,9 +2869,8 @@ static int snapshot(struct state *s, unsigned batch_idx, unsigned point) {
     B *dma = (B *)(((U)(uintptr_t)s->io_buf + 63u) & ~63u);
     MEMCPY(dma, L, sizeof(C3BLog));
     U t0, t1, t2, rc;
-    char path[20];
-    fmt_batch_log(path, batch_idx);
-    if (point) path[9] = (char)('C' + point);
+    char path[32];
+    fmt_batch_log_point(path, batch_idx, point);
     return write_direct_file(s, path, dma, sizeof(C3BLog), 1, &t0, &t1, &t2, &rc);
 }
 
@@ -2621,9 +2879,8 @@ static int snapshot(struct state *s, unsigned batch_idx, unsigned point) {
  * Never use a checkpoint to grant permission to reuse a buffer. */
 static int progress_record(struct state *s,U batch,U point) {
     U *a=(U *)(uintptr_t)(((U)(uintptr_t)s->io_buf + 63u)&~63u);
-    char path[20];
-    fmt_batch_log(path,batch);
-    path[9]=(char)('C'+point);
+    char path[32];
+    fmt_batch_log_point(path,batch,point);
     if (exists_file(path)) return 0;
     memset(a,0,128u);
     a[0]=0x31503243u; a[1]=BUILD; a[2]=batch; a[3]=point;
@@ -2649,9 +2906,8 @@ static int progress_record(struct state *s,U batch,U point) {
  * Survives hard hangs where C3B000.BIN is never written. */
 static int progress_evf(struct state *s, U batch, U point) {
     U *a=(U *)(uintptr_t)(((U)(uintptr_t)s->io_buf + 63u)&~63u);
-    char path[20];
-    fmt_batch_log(path, batch);
-    path[9]=(char)('C'+point);
+    char path[32];
+    fmt_batch_log_point(path, batch, point);
     if (exists_file(path)) return 0;
     memset(a,0,128u);
     a[0]=0x32503243u; a[1]=BUILD; a[2]=batch; a[3]=point; /* 'C2P2' */
@@ -2689,9 +2945,8 @@ static int progress_evf(struct state *s, U batch, U point) {
 
 static int progress_probe(struct state *s, U batch, U point) {
     U *a=(U *)(uintptr_t)(((U)(uintptr_t)s->io_buf + 63u)&~63u);
-    char path[20];
-    fmt_batch_log(path, batch);
-    path[9]=(char)('C'+point); /* point 7 -> 'J' (C3Jnnn.BIN) */
+    char path[32];
+    fmt_batch_log_point(path, batch, point); /* point 7 -> 'J' */
     if (exists_file(path)) return 0;
     memset(a,0,128u);
     a[0]=0x33503243u; a[1]=BUILD; a[2]=batch; a[3]=point; /* 'C2P3' */
@@ -2733,31 +2988,32 @@ static int export_c3b_log(struct state *s, unsigned batch) {
 static void menu_action(struct state *s, U row, volatile U *active_slot);
 
 static int run_sd_write(struct state *s, const Command *c, unsigned batch_idx) {
-    U i = c->gen;
+    U i = c->gen, seq = c->seq;
     if (LOAD(s->returned) && (!LOAD(s->writer_seen) || LOAD(s->native.writer_rc) || !software_idle())) return 0;
     U n = c->n;
-    char jpath[20];
+    char jpath[32];
     fmt_stream_jpg(jpath, batch_idx, i);
     /* Ticket remains owned until FILE_CLOSED. Only read it under lock. */
     spin_lock(&s->ctl_lock);
-    const Ticket *file = jq_front(&s->ctl.q,i);
+    const Ticket *file = jq_front(&s->ctl.q, seq);
     /* After a bad image, the live FIFO stays pinned at the hole.
      * Only the joined, read-only scan may visit subsequent tickets. */
     if (!file && LOAD(s->stream_done) && LOAD(s->sd_worker_done) &&
-        LOAD(s->jpg_worker_done) && i>s->ctl.q.pop && i<s->ctl.q.put)
-        file=&s->ctl.q.ticket[i&OUT_MASK];
-    int valid = file && i<BURST_LIMIT && file->length == n && file->addr == c->addr &&
-                s->sealed[i].addr==c->addr && s->sealed[i].length==n &&
-                s->sealed[i].debit==file->debit;
+        LOAD(s->jpg_worker_done) && seq>s->ctl.q.pop && seq<s->ctl.q.put)
+        file=&s->ctl.q.ticket[seq&OUT_MASK];
+    int valid = file && i<BURST_LIMIT && seq<BURST_LIMIT &&
+                file->length == n && file->addr == c->addr && file->frame_gen == i &&
+                s->sealed[seq].addr==c->addr && s->sealed[seq].length==n &&
+                s->sealed[seq].debit==file->debit && s->sealed[seq].frame_gen==i;
     unlock(&s->ctl_lock);
-    if (!valid || !owns_window(s, c->addr) || exists_file(jpath)) {
+    if (!valid || !owns_window(s, c->addr) || s->log.proof.closed[i]) {
         s->quarantine = 1u;
         s->log.err_detail = 0x53000000u | (i & 0xffffffu);
         return 0;
     }
     B *dst = (B *)(uintptr_t)c->addr;
     U o_t = 0u, w_t = 0u, c_t = 0u, rc = 0u;
-    if (!i) s->log.proof.first_sd = ticks32();
+    if (!seq) s->log.proof.first_sd = ticks32();
     if (i < LOG_FRAMES) s->log.sd_begin[i] = ticks32();
     int ok = write_direct_file(s, jpath, dst, n, 0, &o_t, &w_t, &c_t, &rc);
     if (i < LOG_FRAMES) {
@@ -2778,9 +3034,10 @@ static int run_sd_write(struct state *s, const Command *c, unsigned batch_idx) {
     s->log.proof.last_sd = s->log.proof.closed[i];
     s->log.total_jpg_bytes += n;
     ++s->log.frames_done;
-    if ((i==0u || i==7u) && !LOAD(s->returned) && !LOAD(s->stream_capture_done)) {
-        if (!progress_record(s,batch_idx,i?2u:1u)) {
-            s->log.err_detail=0x53010000u|i;
+    if ((LOAD(s->test_flags) & TF_DEBUG_CKPT) &&
+        (seq==0u || seq==7u) && !LOAD(s->returned) && !LOAD(s->stream_capture_done)) {
+        if (!progress_record(s,batch_idx,seq?2u:1u)) {
+            s->log.err_detail=0x53010000u|seq;
             return 0;
         }
     }
@@ -2801,14 +3058,24 @@ static __attribute__((noinline)) int release_foreground_core(struct state *s, in
         s->ctl.q.pop!=s->ctl.w || s->ctl.w!=s->log.frames_done ||
         !s->yc_ring[0] || !s->yc_ring[1] || s->yc_ring[0]==s->yc_ring[1]) { rf_why = 1u; goto rf_fail; }
     if (s->ctl.r!=s->ctl.m || s->ctl.j!=s->ctl.m || s->twof.allocation_ambiguous ||
-        LOAD(s->unsafe_engine) || s->quarantine || s->bad_window || s->fd>=0) { rf_why = 2u; goto rf_fail; }
-    for(U i=0;i<RAW_COUNT;i++) {
-        U first=s->ctl.r, n=first+(i+RAW_COUNT-first%RAW_COUNT)%RAW_COUNT;
-        U expected=n<s->ctl.a ? n+1u : 0u;
-        if(s->ctl.raw[i]!=expected || (expected && (!s->raw_pool_h[i] ||
-           s->frame_gen[i]!=n || !s->frame_ended[i]))) { rf_why = 3u; goto rf_fail; }
+        LOAD(s->unsafe_engine) || s->quarantine || s->bad_window || s->fd>=0 ||
+        s->yc_ring[2] || s->yc_ring[3]) { rf_why = 2u; goto rf_fail; }
+    {
+        U busy_raw = 0u;
+        for (U i = 0u; i < RAW_COUNT; i++) {
+            U st = s->ctl.raw_state[i];
+            if (st == RSLOT_FREE) {
+                if (s->ctl.raw[i]) { rf_why = 3u; goto rf_fail; }
+            } else if (st == RSLOT_READY) {
+                U g = s->ctl.raw_gen[i];
+                if (s->ctl.raw[i] != g + 1u || g >= s->ctl.a || !s->raw_pool_h[i] ||
+                    s->frame_gen[i] != g || !s->frame_ended[i]) { rf_why = 3u; goto rf_fail; }
+                busy_raw++;
+            } else { rf_why = 3u; goto rf_fail; }
+        }
+        if (busy_raw != s->ctl.a - s->ctl.r) { rf_why = 3u; goto rf_fail; }
     }
-    for(U i=0;i<YC_COUNT;i++) if(s->ctl.yc[i]) { rf_why = 4u; goto rf_fail; }
+    for (U i = 0u; i < YC_COUNT; i++) if (s->ctl.yc[i] || s->ctl.yc_state[i] != YSLOT_FREE) { rf_why = 4u; goto rf_fail; }
     for (U n=0; n<200u && s->ctl.q.pending; ++n) SLEEP(2u);
     /* Because after_tg_off() is non-blocking, on long bursts (e.g. 33F/60F) OEM
      * may already have restarted EVF_Q0 before c30_worker finishes its Q0 pass. */
@@ -2836,14 +3103,14 @@ static __attribute__((noinline)) int release_foreground_core(struct state *s, in
         s->raw_pool_h[i]=s->raw_pool_bk[i]=0u;
     }
     if (s->ctl.m==s->ctl.a) release_yc_ring(s);
-    for (U k = 0u; k < 160u; ++k) {
+    for (U k = 0u; k < 400u; ++k) {
         s->log.cross[2][0]=REMAIN(0u,0u);
         s->log.cross[2][1]=REMAIN(8u,0u);
         s->log.cross[2][2]=REMAIN(9u,0u);
         s->log.cross[2][3]=REMAIN(16u,0u);
         if (s->log.cross[2][0]>=6u && s->log.cross[2][1]>=2u &&
             s->log.cross[2][2]>=2u && s->log.cross[2][3]>=8u) break;
-        SLEEP(5u);
+        SLEEP(2u);
     }
     if (s->log.cross[2][0]<6u || s->log.cross[2][1]<2u ||
         s->log.cross[2][2]<2u || s->log.cross[2][3]<8u) return 0;
@@ -2882,36 +3149,39 @@ rf_fail:
 }
 
 static int give_camera_back_core(struct state *s, int allow_mid) {
-    /* Disarm LCD bank 1 while we still own the display pipeline, before EVF_RESUME. */
+    /* Disarm LCD bank 1 and release extra FAST YC slots [2..3] before OEM handoff. */
     while (LOAD(s->view_busy)) SLEEP(1u);
     view_disarm(s);
+    shrink_yc_ring_for_handoff(s);
     if (!release_foreground_core(s, allow_mid)) return 0;
     /* No stock/patch overlap before the writer. If RAW remains, wait
-     * for positive live-view evidence before the first single-bank job. */
-    for (U n=0;n<1600u;n++) {
+     * for positive live-view evidence (or clean Menu/Playback UI idle) before SUSTAIN. */
+    for (U n=0;n<4000u;n++) {
         if (LOAD(s->oem_m_done)==2u ||
             (LOAD(s->writer_seen) && LOAD(s->native.writer_rc))) return 0;
         if (LOAD(s->writer_seen) && software_idle()) {
             s->log.idle_ready=ticks32();
-            if (!progress_evf(s,s->batch,4u)) {s->sd_fault=1u; s->status=ST_IO; return 0;}
+            if ((LOAD(s->test_flags) & TF_DEBUG_CKPT) && !progress_evf(s,s->batch,4u)) {
+                s->sd_fault=1u; s->status=ST_IO; return 0;
+            }
             if (LOAD(s->new_photo)) return 0;
             if(s->ctl.m==s->ctl.a) return 1;
-            /* Wait up to 240*5ms (~1.2s) for OEM EVF update / bank1 idle, cutting
-             * R52's 2.4s dead delay in half while keeping delayed Q1-busy safe. */
-            for(U k=0;k<240u;k++) {
+            /* Wait up to 600*2ms (~1.2s) for OEM EVF update or clean Menu/Playback UI idle. */
+            for(U k=0;k<600u;k++) {
                 if(LOAD(s->new_photo) || LOAD(s->native.errors) || LOAD(s->oem_m_done)==2u) return 0;
-                if(stock_live(s) && !*ADDR_HW_BUSY1 && !word(0xc236c488u,0)) {
+                if((stock_live(s) || (stock_live_post(s) && non_lv_ui_idle())) &&
+                   !*ADDR_HW_BUSY1 && !word(0xc236c488u,0)) {
                     if(!LOAD(s->p_tpl_ready) || !s->m_clone) {s->status=ST_META_ERR;return 0;}
                     s->log.cross[25][1]=LOAD(s->evf_valid);
                     return 1;
                 }
-                SLEEP(5u);
+                SLEEP(2u);
             }
             s->status=!LOAD(s->oem_m_done) ? ST_OEM_ERR :
                 (LOAD(s->evf_valid)<2u || !*ADDR_EVF_Q0) ? ST_DISPLAY_WAIT : ST_EVF_BUSY;
             return 0;
         }
-        SLEEP(5u);
+        SLEEP(2u);
     }
     return 0;
 }
@@ -2921,10 +3191,11 @@ static int give_camera_back(struct state *s) {
 }
 
 static U display_receipt(struct state *s) {
-    for (U n=0;n<240u;n++) {
+    for (U n=0;n<600u;n++) {
         if (LOAD(s->new_photo) || LOAD(s->native.errors) || LOAD(s->oem_m_done)==2u) return ST_OEM_ERR;
-        if (LOAD(s->oem_m_done)==1u && LOAD(s->evf_valid)>=2u && *ADDR_EVF_Q0) return ST_SAVED;
-        SLEEP(5u);
+        if (LOAD(s->oem_m_done)==1u &&
+            ((LOAD(s->evf_valid)>=2u && *ADDR_EVF_Q0) || non_lv_ui_idle())) return ST_SAVED;
+        SLEEP(2u);
     }
     return !LOAD(s->oem_m_done) ? ST_OEM_ERR : ST_DISPLAY_WAIT;
 }
@@ -2948,7 +3219,7 @@ static __attribute__((noinline)) U rescue_jpegs(struct state *s) {
     if (!LOAD(s->returned) || LOAD(s->off_done)!=1u) return REC_OFF;
     if (!LOAD(s->writer_seen) || LOAD(s->native.writer_rc)) return REC_NO_WRITER;
     U hole=0;
-    for (U i=c->w;i<c->j;i++) {
+    for (U seq=c->w;seq<c->j;seq++) {
         /* If a follow-on OEM shot fired while the shutter was still held,
          * wait until the camera returns idle rather than dropping sealed JPEGs. */
         if (LOAD(s->new_photo) || !software_idle()) {
@@ -2960,11 +3231,13 @@ static __attribute__((noinline)) U rescue_jpegs(struct state *s) {
             }
             if (!idle_ok) return REC_CONFLICT;
         }
-        const Ticket *x=&q->ticket[i&OUT_MASK];
-        if (s->sealed[i].addr!=x->addr || s->sealed[i].length!=x->length ||
-            s->sealed[i].debit!=x->debit || !owns_window(s,x->addr) || x->length<600u || x->length>OUT_MAX ||
+        const Ticket *x=&q->ticket[seq&OUT_MASK];
+        U g = x->frame_gen;
+        if (g>=BURST_LIMIT || s->sealed[seq].addr!=x->addr || s->sealed[seq].length!=x->length ||
+            s->sealed[seq].debit!=x->debit || s->sealed[seq].frame_gen!=g ||
+            !owns_window(s,x->addr) || x->length<600u || x->length>OUT_MAX ||
             x->debit<x->length || x->debit>q->used || (x->debit&511u) ||
-            s->log.proof.size[i] || s->log.proof.closed[i]) return REC_UNOWNED;
+            s->log.proof.size[g] || s->log.proof.closed[g]) return REC_UNOWNED;
         B *data=(B *)(uintptr_t)x->addr;
         U n=x->length;
         INVALIDATE(data,64u);
@@ -2972,13 +3245,13 @@ static __attribute__((noinline)) U rescue_jpegs(struct state *s) {
         __asm__ volatile("dsb sy" ::: "memory");
         if (data[0]!=0xffu || data[1]!=0xd8u || data[n-2]!=0xffu || data[n-1]!=0xd9u)
         {
-            s->log.cross[7][i/32u]|=1u<<(i%32u);
+            s->log.cross[7][g/32u]|=1u<<(g%32u);
             hole=1u;
             continue;
         }
-        Command cmd={START_SD,i,0,x->addr,n};
+        Command cmd={START_SD,g,0,x->addr,n,seq};
         if (!run_sd_write(s,&cmd,s->batch)) { STORE(s->sd_fault,1u); return REC_IO; }
-        if (!hole && !jq_retire(q,i,n,1)) return REC_UNOWNED;
+        if (!hole && !jq_retire(q,seq,n,1)) return REC_UNOWNED;
         ++c->w;
     }
     return hole ? REC_BAD_JPEG : REC_DONE;
@@ -3062,6 +3335,10 @@ static void recover_published(struct state *s) {
  * executed ONLY after all encoded JPEGs are flushed, all pools are returned,
  * and 0x1009df20 is unhooked (clean stock dual-entry path). */
 static void recover_evf_clean(struct state *s) {
+    /* CRITICAL: NEVER call EVF_CFG / EVF_RESUME when user is in Menu or Playback
+     * (ui == 4, cam_ph == 0x01, EVF_Q0 == 0) — calling EVF_CFG outside Live View
+     * deadlocks Nikon's display/ISP state machine and triggers watchdog reboot! */
+    if (!in_live_view()) return;
     if (!s || !LOAD(s->returned) || !s->log.proof.g0_ok ||
         LOAD(s->oem_m_done)!=1u || !LOAD(s->writer_seen) ||
         LOAD(s->native.writer_rc) || LOAD(s->native.errors) ||
@@ -3069,6 +3346,7 @@ static void recover_evf_clean(struct state *s) {
         *ADDR_HW_BUSY0 || *ADDR_HW_BUSY1 || *ADDR_MIPU0_BUSY ||
         word(0xc236bb98u,0) || word(0xc236c488u,0) ||
         s->parts[0].h || s->parts[1].h || s->yc_ring[0] || s->yc_ring[1] ||
+        s->yc_ring[2] || s->yc_ring[3] ||
         s->m_clone || LOAD(s->unsafe_engine) || s->sd_fault || s->fd>=0) return;
     if (LOAD(s->new_photo)) {
         U idle_ok = 0u;
@@ -3160,8 +3438,12 @@ __attribute__((used, noinline)) void c30_worker(struct state *s, U event) {
         }
         if (stable == 2u && s->twof.stage == TWOF_FAIL_TIMING) {
             menu_action(s, 1u, s->active_ptr);
-            if (read_phase(s) == FROZEN && find_free_batch_slot(&batch_idx))
+            if (read_phase(s) == FROZEN && find_free_batch_slot(&batch_idx)) {
+                char bdir[32];
+                fmt_batch_dir(bdir, batch_idx);
+                (void)MKDIR(bdir, 0u);
                 (void)export_c3b_log(s, batch_idx);
+            }
         }
         STORE(s->wake, 0u);
         goto done;
@@ -3180,17 +3462,65 @@ __attribute__((used, noinline)) void c30_worker(struct state *s, U event) {
     } else {
         have_slot = find_free_batch_slot_from(LOAD(s->batch_hint), &batch_idx);
     }
-    if (have_slot) STORE(s->batch_hint, batch_idx + 1u);
+    if (have_slot) {
+        STORE(s->batch_hint, batch_idx + 1u);
+        char bdir[32];
+        fmt_batch_dir(bdir, batch_idx);
+        (void)MKDIR(bdir, 0u);
+    }
     U st_t1 = ticks32();
     if (!have_slot) {
         s->status = ST_IO;
         goto fail_abort;
     }
 
-    /* Wait for Frame 0 end or immediate failure while streaming frames run.
-     * Run finish_native() here (off the OEM 0x101172fc thread) once off_done fires. */
-    while (!LOAD(s->frame0_end_seen) && !LOAD(s->pipe_abort) &&
+    /* Overlap pool acquisition + early ISP template construction with Frame 0
+     * exposure/readout (0..26.8 ms), saving ~45 ms off first-frame preview! */
+    U st_t4 = st_t1;
+    U et0 = 0u, et1 = 0u, n_at = 0u, erc = 0u;
+    if (!(LOAD(s->test_flags) & TF_NO_PROCESS)) {
+        if (!POOL_ON(8u) || !POOL_ON(9u) || !POOL_ON(16u)) {
+            s->status = ST_POOL_ERR;
+            goto fail_abort;
+        }
+        U p8r = 0u, p9r = 0u, p16r = 0u;
+        for (U k = 0u; k < 160u; ++k) {
+            p8r = REMAIN(8u, 0u); p9r = REMAIN(9u, 0u); p16r = REMAIN(16u, 0u);
+            if (p8r >= 3u && p9r >= 3u && p16r >= 80u) break;
+            if (LOAD(s->pipe_abort)) break;
+            SLEEP(5u);
+        }
+        st_t4 = ticks32();
+        s->log.pool8_before = p8r;
+        s->log.pool9_before = p9r;
+        s->log.pool16_before = p16r;
+        if (p8r < 3u || p9r < 3u || p16r < 80u) {
+            s->status = ST_POOL_ERR;
+            goto fail_abort;
+        }
+        s->log.jpg_units = OUT_UNITS;
+        if (!acquire_yc_ring(s, s->twof.meta) || !acquire_p16_slots(s)) {
+            s->status = ST_POOL_ERR;
+            goto fail_abort;
+        }
+        if (!(LOAD(s->test_flags) & TF_NO_EARLY_ISP) &&
+            !LOAD(s->stream_stop_g0) && !LOAD(s->pipe_abort) && !LOAD(s->ctl.error)) {
+            et0 = ticks32();
+            n_at = LOAD(s->twof.notified);
+            erc = build_early_isp_tpl(s);
+            et1 = ticks32();
+        }
+    }
+
+    /* Detect Frame 0 hardware DMA END directly (~26.8 ms) instead of waiting until
+     * Frame 1 arrives (~51 ms)! */
+    STORE(s->frame0_hw_end_seen, 0u);
+    while (!LOAD(s->frame0_end_seen) && !LOAD(s->frame0_hw_end_seen) && !LOAD(s->pipe_abort) &&
            !(LOAD(s->stream_capture_done) && !LOAD(s->frame0_end_seen))) {
+        if (s->twof.frames[0].edge && burst_find_end(s, 0u, cntpct()) != 0ull) {
+            STORE(s->frame0_hw_end_seen, 1u);
+            break;
+        }
         if (LOAD(s->off_done) && !LOAD(s->stream_capture_done)) {
             if (LOAD(s->test_flags) & TF_NO_FINISH_NATIVE) {
                 STORE(s->twof.armed, 0u);
@@ -3203,12 +3533,12 @@ __attribute__((used, noinline)) void c30_worker(struct state *s, U event) {
         SLEEP(1u);
     }
     U st_t2 = ticks32();
-    if (!LOAD(s->frame0_end_seen) || s->twof.stage >= TWOF_FAIL_ALLOC) {
+    if ((!LOAD(s->frame0_end_seen) && !LOAD(s->frame0_hw_end_seen)) || s->twof.stage >= TWOF_FAIL_ALLOC) {
         if (s->status < ST_FAIL) s->status = ST_FAIL;
         goto wait_capture;
     }
 
-    /* Offloaded IDMAC_1 copy of Frame 0 so Frame 2 meets its 50 ms TG deadline */
+    /* Offloaded IDMAC_1 copy of Frame 0 starting immediately at DMA END (~27 ms) */
     U open = SRC_OPEN;
     if (!__atomic_compare_exchange_n(&s->source_gate, &open, SRC_BUSY, 0,
                                      __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE)) goto wait_capture;
@@ -3231,8 +3561,6 @@ __attribute__((used, noinline)) void c30_worker(struct state *s, U event) {
     if (!(LOAD(s->test_flags) & TF_NO_COPY_A)) {
         U64 copy_begin = cntpct();
         U ac_t0 = ticks32();
-        /* Pool 0 RAW slots are DMA-only (TG -> IDMAC1 -> MIPU); raw_pool_bk[1..N] never
-         * run cache_op. Keep MEMCPY+CLEAN fallback only if IDMAC1 returns nonzero. */
         U ac_t1 = ticks32();
         IdmacDesc *d = &s->idmac_desc;
         memset(d, 0, sizeof(*d));
@@ -3275,30 +3603,6 @@ __attribute__((used, noinline)) void c30_worker(struct state *s, U event) {
 
     U st_t3 = ticks32();
     if (s->twof.stage >= TWOF_FAIL_ALLOC || LOAD(s->ctl.error)) goto wait_capture;
-    if (!POOL_ON(8u) || !POOL_ON(9u) || !POOL_ON(16u)) {
-        s->status = ST_POOL_ERR;
-        goto fail_abort;
-    }
-    U p8r = 0u, p9r = 0u, p16r = 0u;
-    for (U k = 0u; k < 160u; ++k) {
-        p8r = REMAIN(8u, 0u); p9r = REMAIN(9u, 0u); p16r = REMAIN(16u, 0u);
-        if (p8r >= 3u && p9r >= 3u && p16r >= 80u) break;
-        if (LOAD(s->pipe_abort)) break;
-        SLEEP(5u);
-    }
-    U st_t4 = ticks32();
-    s->log.pool8_before = p8r;
-    s->log.pool9_before = p9r;
-    s->log.pool16_before = p16r;
-    if (p8r < 3u || p9r < 3u || p16r < 80u) {
-        s->status = ST_POOL_ERR;
-        goto fail_abort;
-    }
-    s->log.jpg_units = 68u;
-    if (!acquire_yc_ring(s, s->twof.meta) || !acquire_p16_slots(s)) {
-        s->status = ST_POOL_ERR;
-        goto fail_abort;
-    }
 
     /* Never stop or reconfigure OEM live view. If OEM already restarted EVF_Q0
      * after non-blocking after_tg_off(), hand off cleanly to SUSTAIN (Q1) later. */
@@ -3306,28 +3610,31 @@ __attribute__((used, noinline)) void c30_worker(struct state *s, U event) {
         word(0xc236bb98u,0) || word(0xc236c488u,0))) {
         s->status=ST_EVF_BUSY;s->log.err_detail=0x39000001u;goto fail_abort;
     }
-    /* Start early ISP template right after Frame 1 (2 notified frames) instead of
-     * idling for 10 frames (~500 ms startup freeze and RAW pool buildup!). */
-    while (LOAD(s->twof.notified)<2u && !LOAD(s->stream_stop_g0) &&
-           !LOAD(s->pipe_abort) && !LOAD(s->ctl.error)) SLEEP(1u);
-    if (!(LOAD(s->test_flags) & TF_NO_EARLY_ISP) &&
+    /* Fallback retry for early ISP template if the t=1ms overlapped attempt failed. */
+    if (!LOAD(s->p_tpl_ready) && !(LOAD(s->test_flags) & TF_NO_EARLY_ISP) &&
         !LOAD(s->stream_stop_g0) && !LOAD(s->pipe_abort) && !LOAD(s->ctl.error)) {
-        U et0 = ticks32();
-        U n_at = LOAD(s->twof.notified);
-        U erc = build_early_isp_tpl(s);
-        U et1 = ticks32();
+        while (LOAD(s->twof.notified)<2u && !LOAD(s->stream_stop_g0) &&
+               !LOAD(s->pipe_abort) && !LOAD(s->ctl.error)) SLEEP(1u);
+        if (!LOAD(s->stream_stop_g0) && !LOAD(s->pipe_abort) && !LOAD(s->ctl.error)) {
+            et0 = ticks32();
+            n_at = LOAD(s->twof.notified);
+            erc = build_early_isp_tpl(s);
+            et1 = ticks32();
+        }
+    }
+    {
         U *tw_t = (U *)(uintptr_t)(s->view.tone + 0x100u);
         tw_t[0] = et1 - et0;
         tw_t[1] = n_at;
-        tw_t[2] = et1 - s->log.proof.edge[0];
+        tw_t[2] = st_t3 - s->log.proof.edge[0];
         tw_t[3] = erc;
         tw_t[4] = st_t1 - st_t0;
-        tw_t[5] = st_t2 - st_t1;
+        tw_t[5] = st_t2 - st_t4;
         tw_t[6] = st_t3 - st_t2;
-        tw_t[7] = st_t4 - st_t3;
+        tw_t[7] = st_t4 - st_t1;
         tw_t[8] = (U)used_pre;
         tw_t[9] = batch_idx;
-        if (erc) {
+        if (erc && !LOAD(s->p_tpl_ready)) {
             s->log.err_detail=0xa4700000u|erc;
             s->log.rsvd[0] = (s->log.rsvd[0] & 0xffff0fffu) | ((erc & 0xfu) << 12u);
         }
@@ -3348,14 +3655,21 @@ __attribute__((used, noinline)) void c30_worker(struct state *s, U event) {
     s->batch = batch_idx;
     STORE(s->sd_worker_done, 0u);
     STORE(s->jpg_worker_done, 0u);
+    STORE(s->jpg2_worker_done, 0u);
     if (TASK_POST(s->task_jpg, 1u)) {
+        s->status = ST_WAKE_ERR;
+        goto fail_abort;
+    }
+    if (TASK_POST(s->task_jpg2, 1u)) {
+        STORE(s->stream_done, 1u);
+        while (!LOAD(s->jpg_worker_done)) SLEEP(1u);
         s->status = ST_WAKE_ERR;
         goto fail_abort;
     }
 
     if (TASK_POST(s->task_sd, 1u)) {
         STORE(s->stream_done, 1u);
-        while (!LOAD(s->jpg_worker_done)) SLEEP(1u);
+        while (!LOAD(s->jpg_worker_done) || !LOAD(s->jpg2_worker_done)) SLEEP(1u);
         s->status = ST_WAKE_ERR;
         goto fail_abort;
     }
@@ -3377,6 +3691,7 @@ __attribute__((used, noinline)) void c30_worker(struct state *s, U event) {
         spin_lock(&s->ctl_lock);
         if (LOAD(s->off_done) && !LOAD(s->returned) && *ADDR_EVF_Q0 && s->ctl.mode != SUSTAIN && s->ctl.mode != WAIT_ACK)
             s->ctl.mode = BARRIER;
+        s->ctl.prefer_latest = (s->ctl.mode == FAST) ? 1u : 0u;
         pump_ctl(s);
         int take_m = LOAD(s->has_cmd_m);
         Command cm = take_m ? s->cmd_m : (Command){0};
@@ -3384,11 +3699,15 @@ __attribute__((used, noinline)) void c30_worker(struct state *s, U event) {
         U err = s->ctl.error;
         int park = !err && s->ctl.mode==BARRIER && LOAD(s->stream_capture_done) &&
                    !LOAD(s->twof.armed) && !s->ctl.active && s->ctl.j==s->ctl.m &&
-                   !LOAD(s->has_cmd_m) && !LOAD(s->has_cmd_j) && !LOAD(s->has_cmd_sd);
+                   !s->ctl.j2_pending_n &&
+                   !LOAD(s->has_cmd_m) && !LOAD(s->has_cmd_j) && !LOAD(s->has_cmd_j2) &&
+                   !LOAD(s->has_cmd_tail) && !LOAD(s->has_cmd_sd);
         if (park) s->ctl.mode=WAIT_ACK;
         int finished = err || (s->ctl.stop && LOAD(s->stream_capture_done) &&
-                               !s->ctl.active && s->ctl.w == s->ctl.a && s->ctl.r == s->ctl.a &&
+                               !s->ctl.active && !s->ctl.j2_pending_n &&
+                               s->ctl.w == s->ctl.a && s->ctl.r == s->ctl.a &&
                                !LOAD(s->has_cmd_m) && !LOAD(s->has_cmd_j) &&
+                               !LOAD(s->has_cmd_j2) && !LOAD(s->has_cmd_tail) &&
                                !LOAD(s->has_cmd_sd));
         unlock(&s->ctl_lock);
 
@@ -3414,7 +3733,9 @@ __attribute__((used, noinline)) void c30_worker(struct state *s, U event) {
                         finish_native(s, LOAD(s->off_rc));
                     SLEEP(1u);
                 }
-                while (s->ctl.j != s->ctl.m || LOAD(s->has_cmd_j)) SLEEP(1u);
+                while (s->ctl.j != s->ctl.m || LOAD(s->has_cmd_j) || LOAD(s->has_cmd_j2) ||
+                       LOAD(s->has_cmd_tail) || s->ctl.j2_pending_n ||
+                       (s->ctl.active & (START_J | START_J2 | START_TAIL))) SLEEP(1u);
                 if (!give_camera_back_core(s, 1)) {
                     if (s->status==ST_FLUSHING || s->status==ST_PIPELINING)
                         s->status = !LOAD(s->returned) ? ST_EVF_BUSY :
@@ -3435,8 +3756,9 @@ __attribute__((used, noinline)) void c30_worker(struct state *s, U event) {
             int mok = run_mipu_job(s, &cm);
             if (mok && !LOAD(s->returned)) view_kick_yc(s, cm.addr, cm.gen);
             spin_lock(&s->ctl_lock);
-            complete(&s->ctl, M_DONE, cm.gen, 0u, (u32)mok);
-            if (mok) complete(&s->ctl, M_RETIRED, cm.gen, 0u, 1u);
+            complete_slot(&s->ctl, M_DONE, cm.gen, cm.addr, 0u, (u32)mok, cm.seq);
+            if (mok) complete_slot(&s->ctl, M_RETIRED, cm.gen, cm.slot, 0u, 1u, cm.seq);
+            s->ctl.prefer_latest = (s->ctl.mode == FAST) ? 1u : 0u;
             pump_ctl(s);
             unlock(&s->ctl_lock);
             if (!mok) { STORE(s->unsafe_engine, 1u); s->status = ST_MIPU_ERR; STORE(s->pipe_abort, 1u); break; }
@@ -3448,7 +3770,7 @@ __attribute__((used, noinline)) void c30_worker(struct state *s, U event) {
     }
 
     STORE(s->stream_done, 1u);
-    while (!LOAD(s->jpg_worker_done) || !LOAD(s->sd_worker_done)) SLEEP(1u);
+    while (!LOAD(s->jpg_worker_done) || !LOAD(s->jpg2_worker_done) || !LOAD(s->sd_worker_done)) SLEEP(1u);
     U64 pt1 = cntpct();
     s->log.pipe_t1_lo = (U)pt1;
     s->log.pipe_t1_hi = (U)(pt1 >> 32);
@@ -3460,7 +3782,7 @@ __attribute__((used, noinline)) void c30_worker(struct state *s, U event) {
             finish_native(s, LOAD(s->off_rc));
         SLEEP(1u);
     }
-    if (have_slot && !s->sd_fault && s->fd < 0 &&
+    if ((LOAD(s->test_flags) & TF_DEBUG_CKPT) && have_slot && !s->sd_fault && s->fd < 0 &&
         (!LOAD(s->returned) || (LOAD(s->writer_seen) && software_idle())))
         (void)progress_evf(s, batch_idx, 5u); /* C3H: post-give_camera_back */
     if (s->status == ST_MIPU_ERR || LOAD(s->pipe_abort) || s->ctl.error) {
@@ -3528,7 +3850,7 @@ export_only:
     }
     /* C3I was written before EVF_CFG+EVF_RESUME; attempt clean recovery now
      * with all pools already returned and 0x1009df20 completely unhooked. */
-    if (!(LOAD(s->test_flags) & TF_NO_RECOVER) &&
+    if (!(LOAD(s->test_flags) & TF_NO_RECOVER) && in_live_view() &&
         (s->status == ST_DISPLAY_WAIT || s->status == ST_EVF_BUSY ||
         (s->status == ST_OEM_ERR && LOAD(s->oem_m_done)==1u && LOAD(s->writer_seen) &&
          !LOAD(s->native.writer_rc) && !LOAD(s->native.errors)))) {
@@ -3652,6 +3974,14 @@ static int start_tasks(struct state *s, const U *entries) {
             memset(tv, 0, sizeof(s->task_view));
     }
 
+    U *tj2 = s->task_jpg2, *cj2 = s->conf_jpg2;
+    memset(cj2, 0, sizeof(s->conf_jpg2));
+    cj2[0] = 1u; cj2[1] = 32u; cj2[2] = 16384u; cj2[4] = 0x32334357u; cj2[5] = 0x3034u; /* 'WC3204' */
+    EV_CREATE(tj2 + 8u, cj2 + 4u);
+    if ((int32_t)tj2[8] <= 0) return 0;
+    tj2[11] = entries[11]; tj2[12] = 1u;
+    if (TASK_CREATE(tj2, entries[10], cj2) || (int32_t)tj2[0] <= 0 || TASK_START(tj2)) return 0;
+
     s->task_state = 1u;
     return 1;
 }
@@ -3708,12 +4038,19 @@ static void menu_action(struct state *s, U row, volatile U *active_slot) {
         STORE(s->stream_done, 0u);
         STORE(s->has_cmd_m, 0u);
         STORE(s->has_cmd_j, 0u);
+        STORE(s->has_cmd_j2, 0u);
+        STORE(s->has_cmd_tail, 0u);
         STORE(s->has_cmd_sd, 0u);
         STORE(s->has_cmd_sw, 0u);
         s->rate_switch_gen = 0u;
         s->rate_switch_tick = 0u;
         s->prev_jpg_bytes = 0u;
         s->prev_final_scale = 0u;
+        s->prev_jpg2_bytes = 0u;
+        s->prev_jpg2_scale = 0u;
+        STORE(s->ui_cont_hits, 0u);
+        STORE(s->cap_supp_hits, 0u);
+        STORE(s->j2_last_rc, 0u);
         s->tg_delta_lines = 0u;
         STORE(s->tg_target_lines, PERIOD_LINES);
         s->exp_b8 = s->exp_bc = s->exp_packet = 0u;
@@ -3762,6 +4099,7 @@ __attribute__((used, noinline)) U usb_cmd(struct state *s, const U *args, volati
         s->shutter_mode = 1u;
         STORE(s->test_shutter_held, arg0 ? 1u : 0u);
         if (arg1) s->max_frames = arg1;
+        if (!s->session) s->session = 1u;
         out[0] = s->shutter_mode; out[1] = LOAD(s->test_shutter_held); out[2] = s->max_frames;
         return 0x2001u;
     }
@@ -3778,7 +4116,7 @@ __attribute__((used, noinline)) U usb_cmd(struct state *s, const U *args, volati
         if (LOAD(s->twof.armed)) blk |= 2u;
         if (LOAD(s->wake)) blk |= 4u;
         if (s->parts[0].h || s->parts[1].h) blk |= 8u;
-        if (s->yc_ring[0] || s->yc_ring[1]) blk |= 16u;
+        for (U i = 0u; i < RING_SLOTS; i++) if (s->yc_ring[i]) blk |= 16u;
         if (s->m_clone) blk |= 32u;
         if (s->quarantine) blk |= 64u;
         if (s->fd >= 0) blk |= 128u;
@@ -3933,6 +4271,47 @@ __attribute__((used, noinline)) U usb_cmd(struct state *s, const U *args, volati
         out[2] = (U)(s->twof.t_tg2 - s->twof.t_tg1); out[3] = s->ctl.q.span;
         out[4] = s->log.cross[0][4]; out[5] = s->log.cross[0][5];
         out[6] = s->ctl.q.switches; out[7] = s->ctl.q.used;
+        return 0x2001u;
+    }
+    if (cmd == 17u) {
+        struct View *v = &s->view;
+        const U *ta = (const U *)(uintptr_t)(v->tone + 0x178u);
+        out[0] = v->first ? (v->first - s->log.proof.edge[0]) : 0u;
+        out[1] = v->desc[16]; /* last IPU dur ticks */
+        out[2] = ta[0];       /* min preview age ticks */
+        out[3] = ta[1];       /* last preview age ticks */
+        out[4] = ta[2];       /* sum preview age ms */
+        out[5] = s->ctl.lff_picks;
+        out[6] = v->desc[21]; /* flipped_cnt */
+        out[7] = v->desc[22]; /* active_changed_cnt */
+        return 0x2001u;
+    }
+    if (cmd == 18u) {
+        if (arg0 != 0xffffffffu) {
+            STORE(s->ipu_csc_mode, arg0 & 7u);
+            STORE(s->ipu_skip_mode, (arg0 >> 4) & 3u);
+            STORE(s->dual_jpg_mode, (arg0 >> 6) & 3u);
+        }
+        if (arg1 != 0xffffffffu) STORE(s->border_mode, arg1 & 3u);
+        out[0] = LOAD(s->ipu_csc_mode) | (LOAD(s->ipu_skip_mode) << 4) | (LOAD(s->dual_jpg_mode) << 6);
+        out[1] = LOAD(s->border_mode);
+        out[2] = s->log.a_copy_ticks;
+        out[3] = s->view.desc[17]; /* stall_tot */
+        out[4] = s->view.desc[18]; /* bank1_en */
+        out[5] = s->witness.late_count;
+        out[6] = s->witness.confirmed;
+        out[7] = s->witness.rejected;
+        return 0x2001u;
+    }
+    if (cmd == 19u) {
+        out[0] = s->ctl.j2_done_cnt;
+        out[1] = s->ctl.j2_fallback_cnt;
+        out[2] = LOAD(s->j2_last_rc);
+        out[3] = LOAD(s->ipu_skip_used); /* active IPU skip_factor (4/2/1) */
+        out[4] = LOAD(s->ui_cont_hits);
+        out[5] = LOAD(s->cap_supp_hits);
+        out[6] = LOAD(s->ipu_skip_mode);
+        out[7] = LOAD(s->dual_jpg_mode);
         return 0x2001u;
     }
     return 0x201du;

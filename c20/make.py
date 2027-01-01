@@ -30,6 +30,14 @@ EVF_CFG_ADDR = 0x1009A330  # 12 B: ldr r1,[pc,#0x338]; movs r0,#0; ldr r2,[pc,#0
 EVF_CFG_ORIG = bytes.fromhex("ce490020ce4a091f10f049f9")
 EVF_CFG_RET = 0x1009A33C
 
+UI_CONT_ADDR = 0x1045A7F8  # 8 B call-free post-BL block of ui_get_rel (0x1045a7f2, covers all 21 UI/Display callers!)
+UI_CONT_ORIG = bytes.fromhex("0446624800888005")
+UI_CONT_RET = 0x1045A800
+
+CAP_CONT_ADDR = 0x10222508  # 26 B call-free unified S+H+ decision block before bx lr @ 0x10222522
+CAP_CONT_ORIG = bytes.fromhex("0bd0012a03d0022a01d0032a05d1497f052902d0062900d00120")
+CAP_CONT_RET = 0x10222522
+
 def verify_orig_bytes():
     eg = Path(os.getenv(
         "Z30_EG",
@@ -40,6 +48,8 @@ def verify_orig_bytes():
         ("HOOK_A", HOOK_A_ADDR, HOOK_A_ORIG),
         ("HOOK_D", HOOK_D_ADDR, HOOK_D_ORIG),
         ("EVF_CFG", EVF_CFG_ADDR, EVF_CFG_ORIG),
+        ("UI_CONT", UI_CONT_ADDR, UI_CONT_ORIG),
+        ("CAP_CONT", CAP_CONT_ADDR, CAP_CONT_ORIG),
         ("OEM EVF dual entry",0x1009df20,bytes.fromhex("98f1b9fee8b1706ed8b1")),
         ("after OFF",0x101172fc,bytes.fromhex("ee4940ea0504ee48f022")),
         ("OFF literals",0x101176b8,bytes.fromhex("784e8ec168cfa0c2")),
@@ -166,11 +176,39 @@ def emit_r2r3_hooks(plan, f, base, entries, active_slot):
         "push.w {r4,r5,r6,r7,r8,lr};"+c('r4',0xc1885e30)+"mov r6,r1;"+c('r2',0x42182033),'evf_dft_cb')
     de2a=watch(0x1009de2a,'2de9fe4305464ff00008',obs_pre('obs_de2a','de2a_skip')
         +"push.w {r1,r2,r3,r4,r5,r6,r7,r8,sb,lr};mov r5,r0;mov.w r8,#0;",'evf_de2a')
+
+    # V93: ui_get_rel (0x1045a7f2) -> return H+ (3) for all 21 UI/Display callers when C20 is armed in S mode!
+    asm_ui_cont = (
+        "mov r4,r0;cmp r4,#0;bne gr_done;"
+        f"{c('r0', active_slot)}ldr r0,[r0];cmp r0,#0;beq gr_done;"
+        f"{invoke(base + entries['hook_ui_is_cont'])}"
+        "cmp r0,#0;beq gr_done;movs r4,#3;"
+        f"gr_done:{c('r0', 0xC181B4B4)}ldrh r0,[r0];lsls r0,r0,#0x16;{b.br(UI_CONT_RET)}"
+    )
+    t_ui_cont = plan.alloc(assemble(asm_ui_cont, plan.address, 128))
+    plan.edit(UI_CONT_ADDR, jump(UI_CONT_ADDR, t_ui_cont, len(UI_CONT_ORIG)), "V93: ui_get_rel S->H+ all display", UI_CONT_ORIG)
+
+    asm_cap_cont = (
+        "push {r4,lr};mov r4,r1;"
+        f"{c('r0', active_slot)}ldr r0,[r0];cmp r0,#0;beq cc_stock;"
+        "mov r1,r2;ldrb r2,[r4,#0x1d];"
+        f"{invoke(base + entries['hook_cap_is_cont'])}"
+        "pop {r4,pc};"
+        "cc_stock:cmp r2,#1;blo cc_ret0;cmp r2,#3;bhi cc_ret0;"
+        "ldrb r1,[r4,#0x1d];cmp r1,#5;beq cc_ret0;cmp r1,#6;beq cc_ret0;"
+        "movs r0,#1;pop {r4,pc};"
+        "cc_ret0:movs r0,#0;pop {r4,pc};"
+    )
+    t_cap_cont = plan.alloc(assemble(asm_cap_cont, plan.address, 128))
+    plan.edit(CAP_CONT_ADDR, jump(CAP_CONT_ADDR, t_cap_cont, len(CAP_CONT_ORIG)), "V92: cap_is_cont unified S->H+ & suppress hijack", CAP_CONT_ORIG)
+
     return [wait,start,end,evf_cb,de2a,gpu,icon,dispatch_1,dispatch_2,
         {"name":"after_tg_off","addr":hex(site),"bytes":10,"tramp":hex(dest),"ret":hex(site+10)},
         {"name": "mipu_enq", "addr": hex(HOOK_A_ADDR), "bytes": len(patch_a), "tramp": hex(tramp_a), "ret": hex(HOOK_A_RET)},
         {"name": "evf_update", "addr": hex(HOOK_D_ADDR), "bytes": len(patch_d), "tramp": hex(tramp_d), "ret": hex(HOOK_D_RET)},
         {"name": "evf_cfg", "addr": hex(EVF_CFG_ADDR), "bytes": len(EVF_CFG_ORIG), "tramp": hex(t_cfg), "ret": hex(EVF_CFG_RET)},
+        {"name": "ui_is_cont", "addr": hex(UI_CONT_ADDR), "bytes": len(UI_CONT_ORIG), "tramp": hex(t_ui_cont), "ret": hex(UI_CONT_RET)},
+        {"name": "cap_is_cont", "addr": hex(CAP_CONT_ADDR), "bytes": len(CAP_CONT_ORIG), "tramp": hex(t_cap_cont), "ret": hex(CAP_CONT_RET)},
     ]
 
 
@@ -193,9 +231,11 @@ def build():
         "c30_entry",
         "c30_worker",
         "jpg_entry",
-        "jpeg_worker", "sd_worker", "sd_entry", "view_entry", "view_worker", "ipu_scale_cb",
+        "jpeg_worker", "jpg2_entry", "jpg2_worker", "sd_worker", "sd_entry", "view_entry", "view_worker", "ipu_scale_cb",
         "hook_mipu",
         "hook_evf_update",
+        "hook_ui_is_cont",
+        "hook_cap_is_cont",
         "obs_evf_cfg_enter","obs_wait_in","obs_wait_out","obs_resume_in","obs_resume_out",
         "obs_evf_cb","obs_de2a",
         "obs_display",
@@ -392,7 +432,7 @@ def build():
                 create=True,
             ),
         ):
-            b.menu.add(plan, sound=False, cmos_dump=True, resident_id=resident_id, build_tag="C20 V89 L25", feature_count=1)
+            b.menu.add(plan, sound=False, cmos_dump=True, resident_id=resident_id, build_tag="C20 V97 L25", feature_count=1)
         reports[tail_base] = plan.features
         return plan, dict(features=plan.features)
 
@@ -404,7 +444,7 @@ def build():
             C30_AUTO=True,
             EXPOSURE_FIX=True,
             FRAMES=26,
-            TAG="C20 V89 L25",
+            TAG="C20 V97 L25",
             STATE=163840,
             TITLE_SLOT=t_s,
             ROOT_SLOT=r_s,
@@ -426,7 +466,7 @@ def build():
     report["features"] = reports[b.card.LINK_BASE]
 
     report["wl_patch_bytes"] = len(package)
-    report["build"] = "C20 V89 L25, strict hardware-corroborated IRQ-stall witness (<=120us, DMA END +-20us verified)"
+    report["build"] = "C20 V97 L25: Menu/Playback-safe ST_FLUSHING (zero hang/reboot) + TAIL_SLOTS=2 pipelined SUSTAIN + per-burst MKDIR subfolder + fast SD flush + 0.35ms IDMAC1 3-bank 1-vsync flash + 5s/100F"
     report["resident_id"] = hex(b.RESIDENT_ID)
     report["link_base"] = hex(b.card.LINK_BASE)
 

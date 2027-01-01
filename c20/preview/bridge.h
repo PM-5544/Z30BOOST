@@ -1,11 +1,10 @@
-/* Direct EXPEED 6 hardware scaler preview (V76):
- *   - IPU service 0x0d (0x100e9b08): 2x row-skipped 5568x1856 NV16 (ys=11136,
- *     20.67 MB vs 41.34 MB -> ~2x-3x faster, exact 464->480 vertical resolution,
- *     zero MIPU stall, zero ST_OEM_ERR!)
- *   - True hardware LCD double-buffering: programs bank 1 (0x20144214/0x20144224)
- *     inside the same Pool 28 allocation (0xef01e800..0xef1e2800), flips
- *     0x20144260 = (next_slot << 8) matching stock 0x102887a0 (zero tearing!).
- *   - Restores 0x20144260/214/224 cleanly on burst exit. */
+/* Direct EXPEED 6 hardware scaler preview (V95):
+ *   - IPU service 0x0d (0x100e9b08): LOCKED 2x row-skipped 5568x1856 NV16 -> 720x480 NV12
+ *     (ys=cs=11136 <= 16383 14-bit HW limit: ZERO gray/white washout, razor-sharp!)
+ *   - 3-bank Pool 28 architecture (bank 0 & 1 = clean live ping-pong; bank 2 = dedicated
+ *     1-vsync 16.7ms atomic white-border flash bank): EVERY displayed frame (~16 Hz!) fires
+ *     a razor-sharp 1-vsync Nikon Z9 / Sony A1 machine-gun white border pulse with 100%
+ *     4-edge atomic lockstep and zero backward image jump! */
 #ifndef C20_VIEW_BRIDGE
 #define C20_VIEW_BRIDGE
 #define IPU_SVC         ((U (*)(U, void *, U))0x100e9b09u)
@@ -56,11 +55,18 @@ static void view_arm(struct state *s, U ipu_cb, U ipu_ctx) {
 
 static void view_disarm(struct state *s) {
     if (!s || !s->view.desc[18]) return;
+    U mask = s->view.desc[18];
     *(volatile U *)(uintptr_t)(LCD_BASE + 0x260u) = 0u;
     __asm__ volatile("dsb sy" ::: "memory");
     SLEEP(20u); /* wait 1 full 60 Hz vsync so hardware scans bank 0 */
-    *(volatile U *)(uintptr_t)(LCD_BASE + 0x214u) = 0u;
-    *(volatile U *)(uintptr_t)(LCD_BASE + 0x224u) = 0u;
+    if (mask & 2u) {
+        *(volatile U *)(uintptr_t)(LCD_BASE + 0x218u) = 0u;
+        *(volatile U *)(uintptr_t)(LCD_BASE + 0x228u) = 0u;
+    }
+    if (mask & 1u) {
+        *(volatile U *)(uintptr_t)(LCD_BASE + 0x214u) = 0u;
+        *(volatile U *)(uintptr_t)(LCD_BASE + 0x224u) = 0u;
+    }
     __asm__ volatile("dsb sy" ::: "memory");
     s->view.desc[18] = 0u;
 }
@@ -74,6 +80,159 @@ __attribute__((used,noinline)) void ipu_scale_cb(struct state *s, U msg, U arg) 
 
 static int ipu_valid_plane(U a, U span) {
     return span && !(a & 63u) && a >= 0x80000000u && a + span > a && a + span <= 0xff000000u;
+}
+
+static void cache_op_ci(B *p, U size) {
+    for (U i = 0u; i < size; i += DCACHE_CHUNK_MAX) {
+        U step = (size - i > DCACHE_CHUNK_MAX) ? DCACHE_CHUNK_MAX : (size - i);
+        CLEAN_INVALIDATE(p + i, step);
+    }
+    __asm__ volatile("dsb sy" ::: "memory");
+}
+
+/* Helper: fill a neutral-chroma or colored NV12 UV span (x0 and len must be even). */
+static void uv_fill_span(B *crow, U x0, U len, B u_val, B v_val) {
+    if (u_val == v_val) {
+        memset(crow + x0, u_val, len);
+        return;
+    }
+    B *p = crow + x0;
+    for (U k = 0u; k < len; k += 2u) {
+        p[k] = u_val;
+        p[k + 1u] = v_val;
+    }
+}
+
+/* Draw steady unobstructed color-coded live buffer runway bar at y=420..427, x=240..480. */
+static void view_draw_runway_bar(struct state *s, U y_addr, U uv_addr, U yp, U uvp) {
+    if (LOAD(s->border_mode) >= 2u) return;
+    B *yb = (B *)(uintptr_t)y_addr;
+    B *cb = (B *)(uintptr_t)uv_addr;
+    const U bx0 = 240u, bw = 240u, by0 = 420u, bh = 8u;
+    INVALIDATE(yb + by0 * yp, bh * yp);
+    INVALIDATE(cb + (by0 / 2u) * uvp, (bh / 2u) * uvp);
+    __asm__ volatile("dsb sy" ::: "memory");
+
+    U raw_used = (s->ctl.a > s->ctl.r) ? (s->ctl.a - s->ctl.r) : 0u;
+    U raw_rem = (raw_used < RAW_LIMIT) ? ((RAW_LIMIT - raw_used) * 236u) / RAW_LIMIT : 0u;
+    U p16_lim = OUT_BYTES - OUT_WINDOW - OUT_UNIT;
+    U p16_rem = (s->ctl.q.used < p16_lim) ? (((p16_lim - s->ctl.q.used) >> 12) * 236u) / (p16_lim >> 12) : 0u;
+    U bar_w = raw_rem < p16_rem ? raw_rem : p16_rem;
+    if (bar_w > 236u) bar_w = 236u;
+    U bar_even = bar_w & ~1u;
+    B fy = 248u, fu = 128u, fv = 128u;
+    if (bar_w < 36u) { fy = 95u; fu = 86u; fv = 236u; }       /* <15%: vivid red */
+    else if (bar_w < 96u) { fy = 210u; fu = 24u; fv = 152u; } /* 15-40%: Nikon amber */
+
+    for (U r = 0u; r < bh; r++) {
+        B *row = yb + (by0 + r) * yp + bx0;
+        if (r == 0u || r == bh - 1u) {
+            memset(row, 20u, bw);
+        } else {
+            row[0] = 20u; row[1] = 20u;
+            if (bar_even) memset(row + 2u, fy, bar_even);
+            if (bar_even < 236u) memset(row + 2u + bar_even, 44u, 236u - bar_even);
+            row[bw - 2u] = 20u; row[bw - 1u] = 20u;
+        }
+    }
+    for (U r = 0u; r < bh / 2u; r++) {
+        B *crow = cb + (by0 / 2u + r) * uvp + bx0;
+        crow[0] = 128u; crow[1] = 128u;
+        if (bar_even) uv_fill_span(crow, 2u, bar_even, fu, fv);
+        if (bar_even < 236u) memset(crow + 2u + bar_even, 128u, 236u - bar_even);
+        crow[bw - 2u] = 128u; crow[bw - 1u] = 128u;
+    }
+    CLEAN_INVALIDATE(yb + by0 * yp, bh * yp);
+    CLEAN_INVALIDATE(cb + (by0 / 2u) * uvp, (bh / 2u) * uvp);
+    __asm__ volatile("dsb sy" ::: "memory");
+}
+
+/* Draw crisp Nikon Z9 / Sony A1 white shutter border onto target NV12 bank.
+ * Assumes target bank is already freshly populated in cache/DRAM; flushes with CLEAN_INVALIDATE. */
+static void view_draw_border_only(struct state *s, U y_addr, U uv_addr, U yp, U uvp, U rendered_idx, U eff_mode, int need_inval) {
+    (void)s;
+    B *yb = (B *)(uintptr_t)y_addr;
+    B *cb = (B *)(uintptr_t)uv_addr;
+    if (eff_mode == 0u) {
+        const U b = (rendered_idx == 0u) ? 12u : 8u;
+        const U rim = 2u;
+        const U tot = b + rim;
+        if (need_inval) {
+            cache_op(yb, VH * yp, 1);
+            cache_op(cb, (VH / 2u) * uvp, 1);
+        }
+        for (U r = 0u; r < b; r++) {
+            memset(yb + r * yp, 255u, VW);
+            memset(yb + (VH - 1u - r) * yp, 255u, VW);
+        }
+        for (U r = b; r < tot; r++) {
+            B *rt = yb + r * yp, *rb = yb + (VH - 1u - r) * yp;
+            memset(rt, 255u, b); memset(rt + b, 16u, VW - 2u * b); memset(rt + VW - b, 255u, b);
+            memset(rb, 255u, b); memset(rb + b, 16u, VW - 2u * b); memset(rb + VW - b, 255u, b);
+        }
+        for (U r = 0u; r < tot / 2u; r++) {
+            memset(cb + r * uvp, 128u, VW);
+            memset(cb + (VH / 2u - 1u - r) * uvp, 128u, VW);
+        }
+        for (U r = tot; r < VH - tot; r++) {
+            B *row = yb + r * yp;
+            memset(row, 255u, b);
+            row[b] = 16u; row[b + 1u] = 16u;
+            row[VW - tot] = 16u; row[VW - tot + 1u] = 16u;
+            memset(row + VW - b, 255u, b);
+        }
+        for (U r = tot / 2u; r < VH / 2u - tot / 2u; r++) {
+            B *crow = cb + r * uvp;
+            memset(crow, 128u, tot);
+            memset(crow + VW - tot, 128u, tot);
+        }
+        cache_op_ci(yb, VH * yp);
+        cache_op_ci(cb, (VH / 2u) * uvp);
+    } else if (eff_mode == 1u) {
+        const U b = 8u, tot = 10u, clen = 72u;
+        if (need_inval) {
+            cache_op(yb, clen * yp, 1);
+            cache_op(yb + (VH - clen) * yp, clen * yp, 1);
+            cache_op(cb, (clen / 2u) * uvp, 1);
+            cache_op(cb + (VH / 2u - clen / 2u) * uvp, (clen / 2u) * uvp, 1);
+        }
+        for (U r = 0u; r < tot; r++) {
+            B *rt = yb + r * yp, *rb = yb + (VH - 1u - r) * yp;
+            B fill = (r < b) ? 255u : 16u;
+            memset(rt, fill, clen); memset(rt + VW - clen, fill, clen);
+            memset(rb, fill, clen); memset(rb + VW - clen, fill, clen);
+            if (r >= b) {
+                memset(rt, 255u, b); memset(rt + VW - b, 255u, b);
+                memset(rb, 255u, b); memset(rb + VW - b, 255u, b);
+            }
+        }
+        for (U r = tot; r < clen; r++) {
+            B *rt = yb + r * yp, *rb = yb + (VH - 1u - r) * yp;
+            memset(rt, 255u, b); rt[b] = 16u; rt[b + 1u] = 16u;
+            rt[VW - tot] = 16u; rt[VW - tot + 1u] = 16u; memset(rt + VW - b, 255u, b);
+            memset(rb, 255u, b); rb[b] = 16u; rb[b + 1u] = 16u;
+            rb[VW - tot] = 16u; rb[VW - tot + 1u] = 16u; memset(rb + VW - b, 255u, b);
+        }
+        for (U r = 0u; r < tot / 2u; r++) {
+            B *ct = cb + r * uvp, *cb2 = cb + (VH / 2u - 1u - r) * uvp;
+            memset(ct, 128u, clen); memset(ct + VW - clen, 128u, clen);
+            memset(cb2, 128u, clen); memset(cb2 + VW - clen, 128u, clen);
+        }
+        for (U r = tot / 2u; r < clen / 2u; r++) {
+            B *ct = cb + r * uvp, *cb2 = cb + (VH / 2u - 1u - r) * uvp;
+            memset(ct, 128u, tot); memset(ct + VW - tot, 128u, tot);
+            memset(cb2, 128u, tot); memset(cb2 + VW - tot, 128u, tot);
+        }
+        if (need_inval) {
+            cache_op_ci(yb, clen * yp);
+            cache_op_ci(yb + (VH - clen) * yp, clen * yp);
+            cache_op_ci(cb, (clen / 2u) * uvp);
+            cache_op_ci(cb + (VH / 2u - clen / 2u) * uvp, (clen / 2u) * uvp);
+        } else {
+            cache_op_ci(yb, VH * yp);
+            cache_op_ci(cb, (VH / 2u) * uvp);
+        }
+    }
 }
 
 __attribute__((used,noinline)) U view_sample_yc(struct state *s, U yc_h, U tag, U edge) {
@@ -107,8 +266,9 @@ __attribute__((used,noinline)) U view_sample_yc(struct state *s, U yc_h, U tag, 
         }
     }
 
-    /* If only bank 0 is programmed (verified on Z30 live view), arm bank 1 inside
-     * the exact same Pool 28 allocation (0x1c4000 B: Y at +0/+0x5a000, UV at +0x12d400/+0x15a400). */
+    /* Arm bank 1 (if missing) AND bank 2 (dedicated 1-vsync atomic flash bank!)
+     * inside the exact same Pool 28 allocation (0x1c4000 B: 3x Y=0x10e000 <= 0x12d400,
+     * 3x UV=0x87000 <= 0x96c00). */
     if ((valid_mask & 1u) && !(valid_mask & 2u) && !ybank[1] && !uvbank[1] &&
         ybank[0] >= 0xeee5a800u && ybank[0] < 0xef56a800u) {
         U y1 = ybank[0] + y_sz;
@@ -121,19 +281,46 @@ __attribute__((used,noinline)) U view_sample_yc(struct state *s, U yc_h, U tag, 
             ybank[1] = y1;
             uvbank[1] = uv1;
             valid_mask |= 2u;
-            v->desc[18] = 1u; /* bank1_enabled */
+            v->desc[18] |= 1u;
             v->desc[19] = y1;
         }
     }
+    if ((valid_mask & 3u) == 3u && !(valid_mask & 4u) && !ybank[2] && !uvbank[2] &&
+        ybank[0] >= 0xeee5a800u && ybank[0] < 0xef56a800u &&
+        ybank[1] == ybank[0] + y_sz && uvbank[1] == uvbank[0] + uv_sz) {
+        U y2 = ybank[0] + 2u * y_sz;
+        U uv2 = uvbank[0] + 2u * uv_sz;
+        if (y2 + y_sz <= uvbank[0] && uv2 + uv_sz <= ybank[0] + 0x1c4000u &&
+            ipu_valid_plane(y2, y_sz) && ipu_valid_plane(uv2, uv_sz)) {
+            *(volatile U *)(uintptr_t)(LCD_BASE + 0x218u) = y2;
+            *(volatile U *)(uintptr_t)(LCD_BASE + 0x228u) = uv2;
+            __asm__ volatile("dsb sy" ::: "memory");
+            ybank[2] = y2;
+            uvbank[2] = uv2;
+            valid_mask |= 4u;
+            v->desc[18] |= 2u;
+        }
+    }
 
+    /* Wait up to 20ms (> 1 full 60 Hz vsync) if a previous flip is still pending
+     * so IPU NEVER overwrites a bank that vsync is about to latch — guaranteeing
+     * all 4 borders switch in 100% atomic lockstep on the exact same vsync! */
     U cur_req = (reg260_b >> 8) & 3u;
     U cur_act = (reg260_b >> 16) & 3u;
+    if (!v->expired && cur_req != cur_act) {
+        for (U w = 0u; w < 20u && preview_active(s); w++) {
+            SLEEP(1u);
+            reg260_b = *(const volatile U *)(uintptr_t)(LCD_BASE + 0x260u);
+            cur_req = (reg260_b >> 8) & 3u;
+            cur_act = (reg260_b >> 16) & 3u;
+            if (cur_req == cur_act) break;
+        }
+    }
     if (!(valid_mask & (1u << cur_req))) {
         v->reject++;
         return 0u;
     }
 
-    /* Track active-bank transitions across all frames (previous cur_act in v->on_screen). */
     if (v->rendered > 0u) {
         if (v->rendered == 1u) {
             U *tw = (U *)(uintptr_t)v->tone;
@@ -143,20 +330,18 @@ __attribute__((used,noinline)) U view_sample_yc(struct state *s, U yc_h, U tag, 
     }
     v->on_screen = cur_act;
 
-    /* Always write off-screen bank when 2+ banks exist and previous flip latched.
-     * If cur_req != cur_act persists >= 2 frames (~110 ms), fall back cleanly to
-     * writing cur_act directly so the LCD can never stay stuck on an unflipped bank! */
     U next_slot = cur_req;
     int can_flip = 0;
     if (v->expired) {
-        /* Sticky fallback: bank 1 failed to latch in 2 retries; stay directly
-         * on active displayed bank for the rest of this burst. */
         next_slot = cur_act;
         can_flip = (cur_req != cur_act);
     } else if (cur_req == cur_act) {
         v->missed = 0u;
-        for (U step = 1u; step <= 3u; step++) {
-            U cand = (cur_req + step) & 3u;
+        /* Keep bank 2 strictly reserved as the 1-vsync atomic flash buffer;
+         * ping-pong clean live frames between bank 0 and bank 1! */
+        U max_live = (valid_mask & 4u) ? 2u : 4u;
+        for (U step = 1u; step <= max_live; step++) {
+            U cand = (cur_req + step) % max_live;
             if (!(valid_mask & (1u << cand))) continue;
             if (cand == cur_act) continue;
             if (ybank[cand] == ybank[cur_act] || uvbank[cand] == uvbank[cur_act]) continue;
@@ -169,7 +354,6 @@ __attribute__((used,noinline)) U view_sample_yc(struct state *s, U yc_h, U tag, 
         next_slot = cur_req;
         can_flip = 1;
     } else {
-        /* Fallback: write directly to currently displayed bank & sync reg260. */
         next_slot = cur_act;
         can_flip = 1;
         v->expired++;
@@ -177,7 +361,6 @@ __attribute__((used,noinline)) U view_sample_yc(struct state *s, U yc_h, U tag, 
     U y  = ybank[next_slot];
     U uv = uvbank[next_slot];
 
-    /* Validate source MIPU NV16 descriptor at yc_h + 0x18u. */
     U src_desc = yc_h + 0x18u;
     U sfmt = octet(src_desc);
     U sys  = half(src_desc, 2u), scs = half(src_desc, 4u);
@@ -192,10 +375,9 @@ __attribute__((used,noinline)) U view_sample_yc(struct state *s, U yc_h, U tag, 
 
     if (!claim(&v->lock)) { v->busy++; return 0u; }
 
-    /* Destination descriptor (v->desc[0..7]). */
     IpuYcDesc *dst = (IpuYcDesc *)(uintptr_t)v->desc;
     memset(dst, 0, sizeof(*dst));
-    dst->fmt = 2u;   /* NV12 (4:2:0) matches LCD 0x20144000 fmt 0x300104 */
+    dst->fmt = 2u;
     dst->sub = 0u;
     dst->ys = (uint16_t)yp;
     dst->cs = (uint16_t)uvp;
@@ -203,13 +385,13 @@ __attribute__((used,noinline)) U view_sample_yc(struct state *s, U yc_h, U tag, 
     dst->cw = VW; dst->ch = VH;
     dst->yb = y;  dst->cb = uv;
 
-    /* Fast 2x row-skipped source descriptor (v->desc[8..15]):
-     *   ys = cs = 11136 (reads 20.67 MB instead of 41.34 MB -> ~2x faster!),
-     *   h = 1856 -> 0x100e70d8 4x pre-decimates to 464 -> exact 480-line output!
-     *   Falls back to full src_desc if IPU rejects fast mode. */
-    U use_fast = (!v->clears && sfmt == 1u && sys == 5568u && scs == 5568u && sh == 3712u) ? 1u : 0u;
+    /* LOCKED 2x row-skip (ys=cs=11136 <= 16383 14-bit HW IPU stride limit):
+     * NEVER exceed 2x! 3x/4x overflows 14-bit IPU stride causing gray/white washout!
+     * ipu_skip_mode: 0 = 2x (auto fallback to 1x), 2 = force 1x. */
+    U skip_pref = LOAD(s->ipu_skip_mode) & 3u;
+    U skip_factor = (!v->clears && skip_pref != 2u && sfmt == 1u && sys == 5568u && scs == 5568u && sh == 3712u) ? 2u : 1u;
     U job_src = src_desc;
-    if (use_fast) {
+    if (skip_factor == 2u) {
         IpuYcDesc *sf = (IpuYcDesc *)(uintptr_t)(v->desc + 8u);
         for (U k = 0u; k < 8u; k++) ((U *)sf)[k] = word(src_desc, 4u * k);
         sf->ys = (uint16_t)(sys * 2u);
@@ -220,11 +402,13 @@ __attribute__((used,noinline)) U view_sample_yc(struct state *s, U yc_h, U tag, 
         CLEAN(sf, 64u);
         job_src = (U)(uintptr_t)sf;
     }
+    STORE(s->ipu_skip_used, skip_factor);
 
     U *job = (U *)(uintptr_t)(ipu_ctx + 0x758u);
     memset(job, 0, 0x28u);
     job[0] = job_src;
     job[2] = (U)(uintptr_t)dst;
+    job[8] = LOAD(s->ipu_csc_mode) & 7u;
 
     CLEAN(dst, 64u);
     CLEAN(job, 64u);
@@ -239,7 +423,7 @@ __attribute__((used,noinline)) U view_sample_yc(struct state *s, U yc_h, U tag, 
     U t0 = ticks32();
     U rc = IPU_SVC(0x0du, (void *)(uintptr_t)ipu_ctx, ipu_cb);
     if (!rc) {
-        if (use_fast) v->clears = 1u; /* trigger fallback to full src_desc on next call */
+        if (skip_factor == 2u) v->clears = 1u;
         v->reject++;
         unlock(&v->lock);
         return 0u;
@@ -253,11 +437,61 @@ __attribute__((used,noinline)) U view_sample_yc(struct state *s, U yc_h, U tag, 
     U t1 = ticks32();
     U done = LOAD(s->ipu_done);
     U reg260_a = reg260_b;
-    if (done == 1u && can_flip && preview_active(s)) {
-        *(volatile U *)(uintptr_t)(LCD_BASE + 0x260u) = (next_slot & 3u) << 8;
-        __asm__ volatile("dsb sy" ::: "memory");
-        reg260_a = *(const volatile U *)(uintptr_t)(LCD_BASE + 0x260u);
-        v->desc[21]++;
+    if (done == 1u && preview_active(s)) {
+        /* 1. Draw steady unobstructed color-coded buffer runway bar onto clean live bank. */
+        view_draw_runway_bar(s, y, uv, yp, uvp);
+        U bmode = LOAD(s->border_mode);
+        int did_3bank_flash = 0;
+        if (can_flip && !v->expired && (valid_mask & 4u) && bmode < 2u) {
+            /* 3-BANK ZERO-COST 1-VSYNC MACHINE-GUN SHUTTER FLASH (~15.5 Hz, 16.7ms pulse!):
+             * Use hardware IDMAC1 (0x101f4b19, ~0.35ms DRAM->DRAM vs 15ms CPU memcpy!)
+             * to copy exact fresh live frame -> bank 2, paint crisp white border onto
+             * bank 2, flip to bank 2, wait until vsync latches bank 2 (~8ms avg), then
+             * IMMEDIATELY queue clean bank[next_slot] for next vsync (16.7ms later)! */
+            IdmacDesc d;
+            memset(&d, 0, sizeof(d));
+            d.mode_2d = 1u;
+            d.src_stride = (uint16_t)yp; d.dst_stride = (uint16_t)yp;
+            d.width_bytes = (uint16_t)yp; d.height = VH;
+            d.src_addr = y; d.dst_addr = ybank[2];
+            U drc = IDMAC1(&d, 0xffffffffu);
+            if (!drc) {
+                d.src_stride = (uint16_t)uvp; d.dst_stride = (uint16_t)uvp;
+                d.width_bytes = (uint16_t)uvp; d.height = VH / 2u;
+                d.src_addr = uv; d.dst_addr = uvbank[2];
+                drc = IDMAC1(&d, 0xffffffffu);
+            }
+            if (!drc) {
+                view_draw_border_only(s, ybank[2], uvbank[2], yp, uvp, v->rendered, bmode, 1);
+                t1 = ticks32();
+                *(volatile U *)(uintptr_t)(LCD_BASE + 0x260u) = (2u << 8);
+                __asm__ volatile("dsb sy" ::: "memory");
+                v->desc[21]++;
+                for (U w = 0u; w < 18u && preview_active(s); w++) {
+                    reg260_a = *(const volatile U *)(uintptr_t)(LCD_BASE + 0x260u);
+                    if (((reg260_a >> 16) & 3u) == 2u) break;
+                    SLEEP(1u);
+                }
+                *(volatile U *)(uintptr_t)(LCD_BASE + 0x260u) = (next_slot & 3u) << 8;
+                __asm__ volatile("dsb sy" ::: "memory");
+                reg260_a = *(const volatile U *)(uintptr_t)(LCD_BASE + 0x260u);
+                did_3bank_flash = 1;
+            }
+        }
+        if (!did_3bank_flash) {
+            if (bmode < 2u) {
+                int flash_on = (can_flip && !v->expired) ? ((v->rendered & 1u) == 0u) : 1;
+                U eff_mode = (can_flip && !v->expired) ? bmode : 1u;
+                if (flash_on) view_draw_border_only(s, y, uv, yp, uvp, v->rendered, eff_mode, 1);
+            }
+            t1 = ticks32();
+            if (can_flip) {
+                *(volatile U *)(uintptr_t)(LCD_BASE + 0x260u) = (next_slot & 3u) << 8;
+                __asm__ volatile("dsb sy" ::: "memory");
+                reg260_a = *(const volatile U *)(uintptr_t)(LCD_BASE + 0x260u);
+                v->desc[21]++;
+            }
+        }
     }
     if (claim(&v->lock)) {
         U dur = t1 - t0;
@@ -265,14 +499,22 @@ __attribute__((used,noinline)) U view_sample_yc(struct state *s, U yc_h, U tag, 
         v->cost_peak = larger(v->cost_peak, dur);
         v->last = t1;
         if (done == 1u) {
+            U age = t1 - edge;
             v->delivered = tag;
             v->rendered++;
             if (!v->first_ui) v->first_ui = t1;
             v->last_ui = t1;
-            v->age_peak = larger(v->age_peak, t1 - edge);
+            v->age_peak = larger(v->age_peak, age);
+            /* Record per-burst age telemetry at tone + 0x178 (min, last, sum_ms, lff_cnt). */
+            {
+                U *ta = (U *)(uintptr_t)(v->tone + 0x178u);
+                if (!ta[0] || age < ta[0]) ta[0] = age;
+                ta[1] = age;
+                ta[2] += (age / 48000u);
+                ta[3] = s->ctl.lff_picks;
+            }
             if (((reg260_a >> 16) & 3u) != cur_act) v->desc[22]++;
 
-            /* Snapshot diagnostics + 60x40 output thumbnail on frame 1 and frame 4. */
             if (v->rendered == 1u || v->rendered == 4u) {
                 U *tw = (U *)(uintptr_t)v->tone;
                 tw[0] = fmt_reg; tw[1] = size; tw[2] = dur; tw[3] = v->desc[17];
@@ -284,24 +526,16 @@ __attribute__((used,noinline)) U view_sample_yc(struct state *s, U yc_h, U tag, 
                 }
                 tw[49] = valid_mask;
                 tw[50] = (cur_act << 8) | cur_req;
-                tw[51] = next_slot | (can_flip ? 0x100u : 0u) | (v->desc[18] ? 0x200u : 0u) | (use_fast ? 0x400u : 0u) | (v->clears ? 0x800u : 0u);
+                tw[51] = next_slot | (can_flip ? 0x100u : 0u) | (v->desc[18] ? 0x200u : 0u) | ((skip_factor > 1u) ? 0x400u : 0u) | ((skip_factor & 7u) << 12) | (v->clears ? 0x800u : 0u);
                 tw[52] = v->desc[21];
                 tw[53] = v->desc[22];
-                tw[54] = word(0xc18a2fd4u, 0u);
-                tw[55] = word(0xc18f4ea8u, 0u);
-                tw[56] = word(0xc18f4ad0u, 0u);
-                tw[57] = word(0xc18f4ae0u, 0u);
-                tw[58] = word(0xc18f4ae4u, 0u);
-                tw[59] = word(0xc18f4eb8u, 0u);
-                tw[60] = word(0xc18f4ebcu, 0u);
-                tw[61] = word(0xc18f4af8u, 0u);
-                tw[62] = word(0xc18f4b08u, 0u);
                 tw[63] = tag;
             }
         } else if (!done) {
             v->timeout++;
         } else {
-            if (use_fast) v->clears = 1u;
+            if (skip_factor == 4u) v->clears = 1u;
+            else if (skip_factor == 2u) v->clears = 2u;
             v->reject++;
         }
         unlock(&v->lock);
